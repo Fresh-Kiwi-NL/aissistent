@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import { accountOf, accountsDb, checkPassword, hash, organizationAt, organizationOf, reopen, type Account, type Organization } from './accounts.ts';
 import { config } from './config.ts';
@@ -14,12 +14,16 @@ export function initAuth() {
     process.exit(1);
   }
   // Changing the password signs every device of that account out.
-  const fingerprint = hash(`password:${config.password}`);
-  if (shared.get('passwordFingerprint') !== fingerprint) {
-    inSpace(primary, signOutEverywhere);
-    shared.set('passwordFingerprint', fingerprint);
-  }
+  const saved = shared.get('passwordFingerprint') ?? '';
+  const [salt, key] = saved.split(':');
+  // Earlier versions kept a plain hash, which someone with a copy of the database could guess the password from quickly.
+  const plain = saved === hash(`password:${config.password}`);
+  if (key && fingerprint(salt) === saved) return;
+  if (!plain) inSpace(primary, signOutEverywhere);
+  shared.set('passwordFingerprint', fingerprint(randomBytes(16).toString('base64')));
 }
+/** To see whether the password changed. Slow to guess from, like the passwords of everyone else. */
+const fingerprint = (salt: string) => `${salt}:${scryptSync(config.password.normalize('NFKC'), Buffer.from(salt, 'base64'), 32, { N: 2 ** 16, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }).toString('base64')}`;
 
 const waiting = new Map<string, { tail: Promise<unknown>; count: number }>();
 /** Attempts going on now from everywhere, because an address can be made up. */
@@ -29,9 +33,10 @@ const addresses = () => JSON.parse(shared.get('knownAddresses') ?? '[]') as stri
 const knownFrom = (address: string) => addresses().includes(hash(address));
 const remember = (address: string) => shared.set('knownAddresses', JSON.stringify([hash(address), ...addresses().filter((k) => k !== hash(address))].slice(0, 500)));
 /** Where this account signed in before. That someone else did so from there says nothing. */
-const accountFrom = (account: Account, address: string) => `${account.id} ${address}`;
+const accountFrom = (account: Account, address: string) => `${account.id} ${placeOf(address)}`;
 /** Attempts from one address are handled one at a time and a wrong one costs a second, which makes guessing hopeless. */
-async function guarded<T>(address: string, check: () => Promise<T | null>): Promise<T | 'busy' | null> {
+async function guarded<T>(from: string, check: () => Promise<T | null>): Promise<T | 'busy' | null> {
+  const address = placeOf(from);
   const line = waiting.get(address) ?? { tail: Promise.resolve(), count: 0 };
   // Someone who tries many passwords at once does not keep out the user, who signed in from there before.
   if (line.count >= 5 || (guesses >= 20 && !knownFrom(address))) return 'busy';
@@ -51,9 +56,15 @@ async function guarded<T>(address: string, check: () => Promise<T | null>): Prom
 /** Wrong passwords per account, from anywhere. Someone with many addresses gets no further than someone with one. */
 const wrong = new Map<string, { at: number; from: string }[]>();
 const HOUR = 3_600_000;
-/** From one place fewer, so that one place cannot use up what there is for everyone. Of a long address the first half says whose it is. */
+/** From one place fewer, so that one place cannot use up what there is for everyone. */
 const MOST = { place: 10, all: 50 };
-const placeOf = (address: string) => (address.includes('.') ? address : address.split(':').slice(0, 4).join(':'));
+/** Of a long address the first half says whose it is. Zeros can be left out of it, which "::" stands for. */
+function placeOf(address: string) {
+  if (address.includes('.') || !address.includes(':')) return address;
+  const [start, end] = address.toLowerCase().split('::').map((half) => half.split(':').filter(Boolean));
+  const parts = end ? [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0'), ...end] : start;
+  return parts.slice(0, 4).map((part) => part.replace(/^0+(?=.)/, '')).join(':');
+}
 /** Whether another attempt is refused. Otherwise it counts, before the password is checked, because that takes a moment in which more attempts come in. */
 function tooOften(who: string, address: string) {
   const recent = (wrong.get(who) ?? []).filter((w) => w.at > Date.now() - HOUR), from = placeOf(address);
@@ -65,17 +76,31 @@ function tooOften(who: string, address: string) {
 }
 const LOCKED = () => new HTTPException(429, { message: 'Too many wrong passwords. Wait an hour, or ask who manages your organization for a new link.' });
 
+/** Whether this is the password of the server. Every guess at it counts for the owner, also without an address or with one that nobody has. */
+function asOwner(isOwners: boolean, address: string): 'yes' | 'no' | 'locked' {
+  const owner = accountOf(OWNER)!, attempt = tooOften(OWNER, address);
+  if (!attempt && !knownFrom(accountFrom(owner, address))) return 'locked';
+  if (!isOwners) return 'no';
+  wrong.set(OWNER, (wrong.get(OWNER) ?? []).filter((w) => w !== attempt));
+  remember(accountFrom(owner, address));
+  return 'yes';
+}
+
 /** The password is right, but it does not let them in: the organization has its own sign-in service, or the account is off. */
 type Refusal = { service?: Organization; off?: true };
 /** Who signs in with this password. Several answers when the same person is in more than one organization. */
 export const login = (input: { email: string; password: string; organization: string }, address: string) => guarded(address, async (): Promise<Account[] | Refusal | null> => {
   const isOwners = timingSafeEqual(Buffer.from(hash(input.password)), Buffer.from(hash(config.password)));
   // Whoever runs the server always gets in with the password of the server, whatever else is set.
-  if (!input.email) return isOwners ? [accountOf(OWNER)!] : null;
+  if (!input.email) {
+    const answer = asOwner(isOwners, address);
+    if (answer === 'locked') throw LOCKED();
+    return answer === 'yes' ? [accountOf(OWNER)!] : null;
+  }
   const orgId = input.organization ? organizationAt(input.organization)?.id ?? '' : '';
   const candidates = accountsDb.all<Account>(`SELECT * FROM accounts WHERE email = ? AND state IN ('active', 'off') AND (? = '' OR org_id = ?)`, input.email.trim().toLowerCase(), input.organization, orgId);
-  // An owner who never filled in an address may type one anyway.
-  if (!candidates.length && isOwners && !accountOf(OWNER)!.email) return [accountOf(OWNER)!];
+  // An owner who never filled in an address may type one anyway. That it is locked is not said, or the answer would tell that nobody has this address.
+  if (!candidates.length && !accountOf(OWNER)!.email && asOwner(isOwners, address) === 'yes') return [accountOf(OWNER)!];
   // Counts as well, or the answer would tell which addresses have an account.
   if (!candidates.length) { if (!tooOften(`? ${hash(input.email.trim().toLowerCase())}`, address)) throw LOCKED(); await checkPassword(input.password, null); return null; }
   const found: Account[] = [];

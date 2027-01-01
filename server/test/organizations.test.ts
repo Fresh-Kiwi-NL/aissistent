@@ -504,11 +504,53 @@ test('one place with many wrong passwords does not keep anyone out elsewhere', a
   const from = (ip: string, email: string, password: string) => fetch(`${h.base}/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ email, password }) }).then((r) => r.status);
   // Addresses that belong together count as one place. Nobody hears from the answer who has an account.
   for (const email of ['cas@guess.example', 'nobody@guess.example']) {
-    const answers = await Promise.all(Array.from({ length: 14 }, (_x, i) => from(`2a02:a:b:c::${i}`, email, 'not this one')));
-    assert.deepEqual([answers.filter((s) => s === 401).length, answers.filter((s) => s === 429).length], [10, 4]);
+    const answers: number[] = [];
+    for (let round = 0; round < 3; round++) answers.push(...await Promise.all(Array.from({ length: 4 }, (_x, i) => from(`2a02:a:b:c::${round}${i}`, email, 'not this one'))));
+    assert.deepEqual([answers.filter((s) => s === 401).length, answers.filter((s) => s === 429).length], [10, 2]);
   }
   assert.equal(await from('2a02:a:b:c::99', 'cas@guess.example', STRONG), 429);
   assert.equal(await from('9.3.0.1', 'cas@guess.example', STRONG), 200);
+});
+
+test('guesses at the password of the server count as well, however they are made', async () => {
+  const mine = await harness();
+  const from = (ip: string, password: string, email?: string) => fetch(`${mine.base}/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ email, password }) }).then((r) => r.status);
+  try {
+    assert.equal(await from('9.4.0.1', PASSWORD), 200);
+    // One place. With "::" the same place can be written in many ways.
+    const answers: number[] = [];
+    for (let round = 0; round < 3; round++) answers.push(...await Promise.all(Array.from({ length: 4 }, (_x, i) => from(`2a02:a::${round + 1}${i}:2:3:4`, 'not this one', i % 2 ? undefined : `nobody${round}${i}@guess.example`))));
+    assert.ok(answers.includes(429));
+    assert.equal(await from('2a02:a:0:0:9:9:9:9', PASSWORD), 429);
+    assert.equal(await from('2a02:a:0:0:9:9:9:9', PASSWORD, 'nobody@guess.example'), 401, 'says nothing about the address');
+    assert.equal(await from('2a02:a:0:1::9', PASSWORD), 200, 'the neighbours are another place');
+    // Many places.
+    for (let round = 0; round < 3; round++) await Promise.all(Array.from({ length: 18 }, (_x, i) => from(`9.5.${round}.${i}`, 'not this one')));
+    assert.equal(await from('9.6.0.1', PASSWORD), 429);
+    assert.equal(await from('9.4.0.1', PASSWORD), 200, 'the owner gets in where they did before');
+  } finally { await mine.close(); }
+});
+
+test('what is kept to see that the password of the server changed is slow to guess from, and an update signs nobody out', async () => {
+  const mine = await harness();
+  const kept = (change?: string) => {
+    const db = new DatabaseSync(path.join(mine.dir, 'a.db'));
+    try {
+      if (change) db.prepare(`UPDATE kv SET value = ? WHERE key = 'passwordFingerprint'`).run(change);
+      return (db.prepare(`SELECT value FROM kv WHERE key = 'passwordFingerprint'`).get() as { value: string }).value;
+    } finally { db.close(); }
+  };
+  try {
+    const plain = createHash('sha256').update(`password:${PASSWORD}`).digest('hex');
+    assert.match(kept(), /^.{24}:.{44}$/);
+    await mine.stop(); kept(plain); await mine.start();
+    assert.match(kept(), /^.{24}:.{44}$/);
+    assert.equal((await mine.call('GET', '/settings')).status, 200);
+    await mine.stop(); await mine.start();
+    assert.equal((await mine.call('GET', '/settings')).status, 200);
+    await mine.stop(); mine.env.ASSISTANT_PASSWORD = 'another long password'; await mine.start();
+    assert.equal((await mine.call('GET', '/settings')).status, 401);
+  } finally { await mine.close(); }
 });
 
 test('whoever changes the address of someone else cannot get in without them seeing it', async () => {
