@@ -1,0 +1,97 @@
+# Fixed, so the volumes have the same names whatever the folder is called.
+name: aissistent
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8080"
+      SEARXNG_URL: http://search:8080
+      SANDBOX_URL: http://sandbox:8000
+      BROWSER_URL: ws://browser:3000/
+      # With the https profile, the proxy says who is calling.
+      TRUST_PROXY: ${TRUST_PROXY:-${DOMAIN:-}}
+    ports: ["${BIND:-127.0.0.1}:${HOST_PORT:-8080}:8080"]
+    # The files of everyone are in "spaces". "workspace" is where they were before there were accounts, and is only read once.
+    # The folder secrets is for the Firebase key, see docs/apps.md.
+    volumes: [db:/data/db, spaces:/data/spaces, workspace:/data/workspace, "./secrets:/secrets:ro"]
+    networks: [default, sandbox, browser]
+    # Lets the assistant reach a model server on this machine, such as Ollama.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  # Web search without an account at a search provider.
+  search:
+    image: searxng/searxng:2026.12.29-66aa12c6f
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET in .env}
+      # The image listens on IPv6 by default, which fails on machines without it.
+      GRANIAN_HOST: 0.0.0.0
+    volumes: ["./searxng/settings.yml:/etc/searxng/settings.yml:ro"]
+
+  # Where the assistant runs code: no internet, no keys, only the files of who it works for.
+  sandbox:
+    build: ./sandbox
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+    # Without init, so that the server is the first process: a program cannot stop or freeze that one.
+    stop_signal: SIGKILL
+    volumes: [spaces:/spaces]
+    networks: [sandbox]
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777", "/run/assistant:size=1m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    # A number above what the machine has stops Docker from starting it.
+    cpus: ${SANDBOX_CPUS:-1}
+    pids_limit: 200
+
+  # The browser the assistant uses. Its only way out is the proxy in the app, which refuses your own network.
+  browser:
+    build: ./browser
+    restart: unless-stopped
+    init: true
+    networks: [browser]
+    cap_drop: [ALL]
+    # Chromium's sandbox calls chroot, which Docker only permits with this. The process itself runs without privileges.
+    cap_add: [SYS_CHROOT]
+    # The profile lets Chromium use its own sandbox. It comes from the Playwright project.
+    security_opt: [no-new-privileges:true, "seccomp=./browser/seccomp.json"]
+    shm_size: 1g
+    mem_limit: 2g
+    pids_limit: 1000
+
+  # Optional https with an automatic certificate: docker compose --profile https up -d
+  https:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", caddy:/data]
+
+# "internal" blocks the internet. "isolated" also takes away this machine's own address on the network,
+# through which its other services could be reached. It needs Docker 28 or later.
+x-closed: &closed
+  internal: true
+  driver_opts:
+    com.docker.network.bridge.gateway_mode_ipv4: isolated
+    com.docker.network.bridge.gateway_mode_ipv6: isolated
+
+networks:
+  sandbox: *closed
+  browser: *closed
+
+volumes:
+  db:
+  spaces:
+  workspace:
+  caddy:

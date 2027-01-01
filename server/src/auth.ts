@@ -1,0 +1,192 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { HTTPException } from 'hono/http-exception';
+import { accountOf, accountsDb, checkPassword, hash, organizationAt, organizationOf, reopen, type Account, type Organization } from './accounts.ts';
+import { config } from './config.ts';
+import { all, exec, get, kv, now, OWNER, primary } from './db.ts';
+import { inSpace, space, spaceOf, type Space } from './space.ts';
+
+/** Kept with the account of whoever runs the server, because it is about everyone who signs in. */
+const shared = { get: (key: string) => inSpace(primary, () => kv.get(key)), set: (key: string, value: string) => inSpace(primary, () => kv.set(key, value)) };
+
+export function initAuth() {
+  if (config.password.length < 12) {
+    console.error('Set ASSISTANT_PASSWORD to a password of at least 12 characters. The server does not start without it.');
+    process.exit(1);
+  }
+  // Changing the password signs every device of that account out.
+  const fingerprint = hash(`password:${config.password}`);
+  if (shared.get('passwordFingerprint') !== fingerprint) {
+    inSpace(primary, signOutEverywhere);
+    shared.set('passwordFingerprint', fingerprint);
+  }
+}
+
+const waiting = new Map<string, { tail: Promise<unknown>; count: number }>();
+/** Attempts going on now from everywhere, because an address can be made up. */
+let guesses = 0;
+/** Where someone signed in before. */
+const addresses = () => JSON.parse(shared.get('knownAddresses') ?? '[]') as string[];
+const knownFrom = (address: string) => addresses().includes(hash(address));
+const remember = (address: string) => shared.set('knownAddresses', JSON.stringify([hash(address), ...addresses().filter((k) => k !== hash(address))].slice(0, 500)));
+/** Where this account signed in before. That someone else did so from there says nothing. */
+const accountFrom = (account: Account, address: string) => `${account.id} ${address}`;
+/** Attempts from one address are handled one at a time and a wrong one costs a second, which makes guessing hopeless. */
+async function guarded<T>(address: string, check: () => Promise<T | null>): Promise<T | 'busy' | null> {
+  const line = waiting.get(address) ?? { tail: Promise.resolve(), count: 0 };
+  // Someone who tries many passwords at once does not keep out the user, who signed in from there before.
+  if (line.count >= 5 || (guesses >= 20 && !knownFrom(address))) return 'busy';
+  waiting.set(address, line);
+  line.count++;
+  guesses++;
+  const attempt = line.tail.then(async () => {
+    const found = await check();
+    if (found === null) await new Promise((r) => setTimeout(r, 1000));
+    return found;
+  });
+  line.tail = attempt.catch(() => {}).then(() => { guesses--; if (!--line.count) waiting.delete(address); });
+  const found = await attempt;
+  if (found !== null) remember(address);
+  return found;
+}
+/** Wrong passwords per account, from anywhere. Someone with many addresses gets no further than someone with one. */
+const wrong = new Map<string, { at: number; from: string }[]>();
+const HOUR = 3_600_000;
+/** From one place fewer, so that one place cannot use up what there is for everyone. Of a long address the first half says whose it is. */
+const MOST = { place: 10, all: 50 };
+const placeOf = (address: string) => (address.includes('.') ? address : address.split(':').slice(0, 4).join(':'));
+/** Whether another attempt is refused. Otherwise it counts, before the password is checked, because that takes a moment in which more attempts come in. */
+function tooOften(who: string, address: string) {
+  const recent = (wrong.get(who) ?? []).filter((w) => w.at > Date.now() - HOUR), from = placeOf(address);
+  if (recent.length >= MOST.all || recent.filter((w) => w.from === from).length >= MOST.place) return undefined;
+  const attempt = { at: Date.now(), from };
+  if (wrong.size > 10_000) wrong.delete(wrong.keys().next().value!);
+  wrong.set(who, [...recent, attempt]);
+  return attempt;
+}
+const LOCKED = () => new HTTPException(429, { message: 'Too many wrong passwords. Wait an hour, or ask who manages your organization for a new link.' });
+
+/** The password is right, but it does not let them in: the organization has its own sign-in service, or the account is off. */
+type Refusal = { service?: Organization; off?: true };
+/** Who signs in with this password. Several answers when the same person is in more than one organization. */
+export const login = (input: { email: string; password: string; organization: string }, address: string) => guarded(address, async (): Promise<Account[] | Refusal | null> => {
+  const isOwners = timingSafeEqual(Buffer.from(hash(input.password)), Buffer.from(hash(config.password)));
+  // Whoever runs the server always gets in with the password of the server, whatever else is set.
+  if (!input.email) return isOwners ? [accountOf(OWNER)!] : null;
+  const orgId = input.organization ? organizationAt(input.organization)?.id ?? '' : '';
+  const candidates = accountsDb.all<Account>(`SELECT * FROM accounts WHERE email = ? AND state IN ('active', 'off') AND (? = '' OR org_id = ?)`, input.email.trim().toLowerCase(), input.organization, orgId);
+  // An owner who never filled in an address may type one anyway.
+  if (!candidates.length && isOwners && !accountOf(OWNER)!.email) return [accountOf(OWNER)!];
+  // Counts as well, or the answer would tell which addresses have an account.
+  if (!candidates.length) { if (!tooOften(`? ${hash(input.email.trim().toLowerCase())}`, address)) throw LOCKED(); await checkPassword(input.password, null); return null; }
+  const found: Account[] = [];
+  let refusal: Refusal | null = null, locked = false;
+  for (const account of candidates.slice(0, 20)) {
+    const attempt = tooOften(account.id, address);
+    if (!attempt && !knownFrom(accountFrom(account, address))) { locked = true; continue; }
+    const { required, enabled } = JSON.parse(organizationOf(account.org_id).sso) as { required?: boolean; enabled?: boolean };
+    const right = account.id === OWNER ? isOwners : await checkPassword(input.password, account.password);
+    if (!right) continue;
+    wrong.set(account.id, wrong.get(account.id)!.filter((w) => w !== attempt));
+    if (account.state === 'off') { refusal ??= { off: true }; continue; }
+    // Owners keep their password, or a mistake in the settings would lock everyone out.
+    if (required && enabled && account.role !== 'owner') { refusal = { service: organizationOf(account.org_id) }; continue; }
+    remember(accountFrom(account, address));
+    found.push(account);
+  }
+  if (locked && !found.length && !refusal) throw LOCKED();
+  return found.length ? found : refusal;
+});
+/** The same brake for the links with which people choose a password. */
+export const throttled = guarded;
+
+/** A session that ended is cleared away, so its device gets no notifications any more either. */
+setInterval(() => {
+  for (const row of accountsDb.all<TokenRow & { token_hash: string }>('SELECT * FROM tokens WHERE expires_at < ?', now())) {
+    const target = spaceOf(row.account_id);
+    if (target) inSpace(target, () => { const old = get<SessionRow>('SELECT * FROM sessions WHERE token_hash = ?', row.token_hash); if (old) signOut(old.id); });
+    accountsDb.exec('DELETE FROM tokens WHERE token_hash = ?', row.token_hash);
+  }
+}, 600_000).unref();
+/** From now on everyone but the owners has to come in through the sign-in service, so sessions with a password do not go on forever. */
+export const endPasswordSessions = (orgId: string, days: number) => accountsDb.exec(`UPDATE tokens SET expires_at = ? WHERE expires_at IS NULL AND account_id IN (SELECT id FROM accounts WHERE org_id = ? AND role != 'owner')`, new Date(Date.now() + days * 24 * HOUR).toISOString(), orgId);
+
+/** Signs a device in. "days" is for organizations where the sign-in service has to agree again every so often. */
+export function newSession(account: Account, device: string, days?: number) {
+  let target: Space | undefined;
+  try { target = reopen(account); } catch (e) { console.error(`The space of account ${account.id} did not open:`, (e as Error).message); }
+  if (!target) throw new HTTPException(503, { message: 'Your files could not be opened. Ask who runs this server to look at its log.' });
+  const token = randomBytes(32).toString('base64url');
+  accountsDb.exec('INSERT INTO tokens (token_hash, account_id, expires_at) VALUES (?, ?, ?)', hash(token), account.id, days ? new Date(Date.now() + days * 24 * HOUR).toISOString() : null);
+  inSpace(target, () => exec('INSERT INTO sessions (token_hash, id, device, created_at, last_seen) VALUES (?, ?, ?, ?, ?)', hash(token), randomBytes(8).toString('hex'), device.slice(0, 200), now(), now()));
+  return token;
+}
+
+type SessionRow = { token_hash: string; id: string; device: string; created_at: string; last_seen: string | null; person: string; language: string | null };
+/** When each device last asked for something. Kept in memory, and in the database about once an hour. */
+const seen = new Map<string, number>();
+export const lastSeen = (sessionId: string) => seen.get(sessionId) ?? 0;
+
+/** When someone last did something on each device. An app that loads by itself does not count. */
+const used = new Map<string, number>();
+export const lastUsed = (sessionId: string) => used.get(sessionId) ?? 0;
+export const markUsed = (sessionId: string) => { used.set(sessionId, Date.now()); };
+
+type TokenRow = { account_id: string; expires_at: string | null };
+const tokenOf = (tokenHash: string) => accountsDb.get<TokenRow>('SELECT * FROM tokens WHERE token_hash = ?', tokenHash);
+const expired = (row?: TokenRow) => !!row?.expires_at && row.expires_at < now();
+/** The device that a token belongs to, and the space it gives access to. */
+export function sessionOf(token: string): { device: string; space: Space } | undefined {
+  const known = tokenOf(hash(token));
+  // Devices from before there were accounts are not in the list. They belong to whoever runs the server.
+  const id = known?.account_id ?? OWNER;
+  const target = spaceOf(id);
+  if (!target || expired(known) || accountOf(id)?.state !== 'active') return undefined;
+  const device = inSpace(target, () => deviceOf(token));
+  return device ? { device, space: target } : undefined;
+}
+function deviceOf(token: string): string | undefined {
+  const row = get<SessionRow>('SELECT * FROM sessions WHERE token_hash = ?', hash(token));
+  if (!row) return undefined;
+  seen.set(row.id, Date.now());
+  if (Date.now() - Date.parse(row.last_seen ?? row.created_at) > 3_600_000) exec('UPDATE sessions SET last_seen = ? WHERE id = ?', now(), row.id);
+  return row.id;
+}
+/** Who uses a device, when that was filled in. */
+export const personOf = (sessionId: string) => get<SessionRow>('SELECT * FROM sessions WHERE id = ?', sessionId)?.person ?? '';
+/** The names that were filled in on the devices. */
+export const people = () => all<{ person: string }>(`SELECT DISTINCT person FROM sessions WHERE person != '' ORDER BY person`).map((s) => s.person);
+/** Whether something for this person belongs on this device. A device without a name gets everything, and so does everyone when that person has no device any more. */
+export const isFor = (person: string, device: string) => { const mine = personOf(device); return !person || !mine || mine === person || !people().includes(person); };
+const languages = new Map<string, string>();
+export function setLanguage(sessionId: string, language: string) {
+  if (languages.get(sessionId) === language) return;
+  languages.set(sessionId, language);
+  exec('UPDATE sessions SET language = ? WHERE id = ?', language, sessionId);
+}
+export const setPerson = (sessionId: string, person: string) => exec('UPDATE sessions SET person = ? WHERE id = ?', person, sessionId).changes > 0;
+export const isSignedIn = (sessionId: string) => {
+  const row = get<SessionRow>('SELECT * FROM sessions WHERE id = ?', sessionId);
+  return !!row && !expired(tokenOf(row.token_hash)) && accountOf(space().id)?.state === 'active';
+};
+
+export const listDevices = (current: string) => all<SessionRow & { push: string | null }>(
+  'SELECT s.*, (SELECT kind FROM push_subscriptions p WHERE p.session_id = s.id LIMIT 1) AS push FROM sessions s ORDER BY coalesce(last_seen, created_at) DESC',
+).map((s) => ({
+  id: s.id, name: s.device, person: s.person, current: s.id === current, createdAt: s.created_at, push: s.push,
+  lastSeenAt: lastSeen(s.id) ? new Date(lastSeen(s.id)).toISOString() : s.last_seen ?? s.created_at,
+}));
+
+export function signOut(sessionId: string) {
+  exec('DELETE FROM push_subscriptions WHERE session_id = ?', sessionId);
+  const row = get<SessionRow>('SELECT * FROM sessions WHERE id = ?', sessionId);
+  if (row) accountsDb.exec('DELETE FROM tokens WHERE token_hash = ?', row.token_hash);
+  return exec('DELETE FROM sessions WHERE id = ?', sessionId).changes > 0;
+}
+/** Of this account, except the device that asks for it. */
+export function signOutOthers(device: string) { for (const { id } of all<SessionRow>('SELECT * FROM sessions WHERE id != ?', device)) signOut(id); }
+/** Of this account. */
+export function signOutEverywhere() {
+  exec('DELETE FROM push_subscriptions');
+  exec('DELETE FROM sessions');
+  accountsDb.exec('DELETE FROM tokens WHERE account_id = ?', space().id);
+}

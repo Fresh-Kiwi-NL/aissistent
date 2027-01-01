@@ -1,0 +1,7 @@
+backup.tgz
+compose.override.yaml
+node_modules/
+dist/
+data/
+.env
+__pycache__/

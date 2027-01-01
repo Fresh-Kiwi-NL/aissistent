@@ -1,0 +1,54 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: npm ci && npm run check
+        working-directory: server
+      # With these the tests also run the real sandbox, and see that people cannot get at each other's files.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 && python3 -m venv ~/python && ~/python/bin/pip install --quiet openpyxl python-docx python-pptx formulas
+      - run: npm test
+        working-directory: server
+        env:
+          SANDBOX_PYTHON: /home/runner/python/bin/python3 # not in /tmp, which the sandbox has for itself
+          CHROMIUM_PATH: /usr/bin/google-chrome
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start everything
+        run: |
+          printf 'ASSISTANT_PASSWORD=only-for-this-test\nSEARXNG_SECRET=only-for-this-test\n' > .env
+          docker compose up -d --build --wait --wait-timeout 120
+          curl --fail http://localhost:8080/api/v1/health
+          docker compose exec -T sandbox python3 -c "import pandas, matplotlib, docx, pptx, reportlab, formulas"
+          # The app can run a program, that cannot freeze the sandbox. A program in the sandbox cannot ask for another one.
+          docker compose exec -T app node -e "fetch('http://sandbox:8000/run', { method: 'POST', body: JSON.stringify({ language: 'bash', code: 'kill -STOP 1; cd /workspace && echo works', folder: '0'.repeat(48) }) }).then((r) => r.json()).then((r) => { console.log(r); process.exit(r.output === 'works\n' ? 0 : 1); })"
+          for name in 127.0.0.1 sandbox; do
+            if docker compose exec -T sandbox python3 -c "import urllib.request; urllib.request.urlopen('http://$name:8000/run', b'{}')"; then echo "A program reaches the sandbox"; exit 1; fi
+          done
+          # Of someone who is removed nothing stays, and a copy of the old files that was cut off starts over.
+          docker compose exec -T app node --input-type=module - < server/test/container.mjs
+          docker compose restart app && docker compose up -d --wait --wait-timeout 60
+          docker compose exec -T app node --input-type=module - again < server/test/container.mjs
+          # This machine may not have an address on these networks: its other services would then be open to the code.
+          for net in sandbox browser; do
+            range=$(docker network inspect "aissistent_$net" --format '{{(index .IPAM.Config 0).Subnet}}')
+            if ip route | grep -F "$range"; then echo "This machine is on the $net network"; exit 1; fi
+          done
+      - if: failure()
+        run: docker compose logs

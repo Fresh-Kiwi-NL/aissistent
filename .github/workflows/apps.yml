@@ -1,0 +1,42 @@
+name: Apps
+# Only when something changes that can break the app projects: GitHub counts a minute on a Mac as ten.
+on:
+  pull_request:
+    paths: [web/android/**, web/ios/**, web/capacitor.config.ts, web/package-lock.json, web/src/native.ts, web/src/recorder.ts, .github/workflows/apps.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env: { SETTINGS: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm run build && npx cap sync android
+        working-directory: web
+      # Only needed for notifications. See docs/apps.md.
+      - if: env.SETTINGS != ''
+        run: printf '%s' "$SETTINGS" > web/android/app/google-services.json
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: web/android
+      # Can be installed on a phone as it is. See docs/apps.md.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aissistent-android
+          path: web/android/app/build/outputs/apk/debug/app-debug.apk
+  ios:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci && npm run build && npx cap sync ios
+        working-directory: web
+      # Checks that it builds. For a real iPhone it has to be signed with your own Apple account.
+      - run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 60; exit ${PIPESTATUS[0]}
+        shell: bash
+        working-directory: web/ios/App

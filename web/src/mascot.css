@@ -1,0 +1,50 @@
+.mascot { display: block; flex: none; overflow: visible; }
+.mascot * { transform-box: view-box; }
+.mascot .body { transform-origin: 60px 109px; }
+.mascot .seeds { transform-origin: 60px 61px; }
+.mascot .eyes { transform-origin: 60px 55px; }
+.mascot .mouth { transform-origin: 60px 69px; }
+.mascot .left { transform-origin: 17px 70px; }
+.mascot .right { transform-origin: 103px 70px; }
+
+.mascot:is(.idle, .talking, .listening) .eyes { animation: kiwi-blink 4.6s infinite; }
+.mascot.talking .mouth { animation: kiwi-talk .92s infinite; }
+.mascot.talking .body { animation: kiwi-bob .92s infinite ease-in-out; }
+.mascot.talking .right { animation: kiwi-wave 1.4s infinite alternate ease-in-out; }
+/* The ring of seeds turns while it works, so the mascot is the progress indicator too. */
+.mascot.thinking .seeds { animation: kiwi-turn 5s infinite linear; }
+.mascot.listening .body { transform: scale(calc(1 + var(--level, 0) * .12)); transition: transform .1s; }
+.mascot.listening .arm { transform: translate(var(--out), -3px) rotate(var(--raise)); }
+.mascot.listening .left { --raise: 92deg; --out: -5px; } .mascot.listening .right { --raise: -92deg; --out: 5px; }
+.mascot.asleep .body { animation: kiwi-breathe 3.6s infinite alternate ease-in-out; }
+
+@keyframes kiwi-blink { 0%, 95%, 100% { transform: none; } 97.5% { transform: scaleY(.08); } }
+/* Uneven on purpose: an even rhythm looks like chewing. */
+@keyframes kiwi-talk { 0%, 100% { transform: scale(1, .3); } 14% { transform: scale(.95, 1); } 28% { transform: scale(1.1, .4); } 45% { transform: scale(.75, .85); } 58% { transform: scale(1, .2); } 74% { transform: scale(1.05, 1.05); } 88% { transform: scale(.9, .55); } }
+@keyframes kiwi-bob { 0%, 58%, 100% { transform: none; } 14% { transform: scale(.985, 1.025); } 74% { transform: scale(.98, 1.035); } }
+@keyframes kiwi-wave { from { transform: translate(2px, 0) rotate(-40deg); } to { transform: translate(3px, -2px) rotate(-100deg); } }
+@keyframes kiwi-turn { to { transform: rotate(360deg); } }
+@keyframes kiwi-breathe { to { transform: scale(1.015, .97); } }
+
+/* With a voice whose loudness is known the mouth follows it, and is closed in the pauses. */
+.mascot.talking.voiced :is(.mouth, .body, .ring, .bars rect) { animation: none; transition: transform .06s; }
+.mascot.talking.voiced .mouth { transform: scale(calc(1 - var(--level, 0) * .12), calc(.12 + var(--level, 0) * .95)); }
+.mascot.talking.voiced .body:not(.tile) { transform: scale(calc(1 - var(--level, 0) * .02), calc(1 + var(--level, 0) * .035)); }
+.mascot.talking.voiced .ring { opacity: calc(.25 + var(--level, 0) * .65); transform: scale(calc(.94 + var(--level, 0) * .09)); }
+.mascot.talking.voiced .bars rect { transform: scaleY(calc(.2 + var(--level, 0) * .9)); }
+
+/* The others show that they work in their own way. */
+.mascot .tile, .mascot .ring { transform-origin: 60px 60px; } .mascot .ring { opacity: 0; }
+.mascot.thinking .tile { transform: scale(.88); } .mascot.thinking .ring { opacity: 1; animation: mascot-round 1.6s infinite linear; }
+.mascot.listening .tile { transform: scale(.88); } .mascot.listening .ring { opacity: calc(.35 + var(--level, 0) * .65); transform: scale(calc(.96 + var(--level, 0) * .1)); transition: transform .1s; }
+.mascot.talking .tile { animation: none; transform: scale(.88); } .mascot.talking .ring { animation: mascot-speak .9s infinite alternate ease-in-out; }
+.mascot .bars rect { transform-origin: 0 98px; animation: mascot-bar .7s infinite alternate ease-in-out; } .mascot .bars rect:nth-of-type(2) { animation-delay: -.45s; } .mascot .bars rect:nth-of-type(3) { animation-delay: -.2s; }
+@keyframes mascot-bar { from { transform: scaleY(.35); } to { transform: scaleY(1.1); } }
+.mascot.asleep .tile { opacity: .55; } .mascot.sorry .tile { filter: saturate(.6); }
+@keyframes mascot-round { to { stroke-dashoffset: -100; } }
+@keyframes mascot-speak { from { opacity: .25; transform: scale(.94); } to { opacity: .9; transform: scale(1.03); } }
+.mascot.thinking.as-robot .light { animation: mascot-light .9s infinite alternate ease-in-out; }
+.mascot.thinking:is(.as-cat, .as-robot, .as-drop) .body { animation: mascot-wonder 2.4s infinite alternate ease-in-out; }
+.mascot .tail { transform-origin: 88px 100px; } .mascot:is(.thinking, .talking) .tail { animation: mascot-wonder 1.1s infinite alternate ease-in-out; }
+@keyframes mascot-light { to { opacity: .25; } }
+@keyframes mascot-wonder { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }

@@ -1,0 +1,7 @@
+use_default_settings: true
+server:
+  limiter: false
+  image_proxy: false
+search:
+  # The assistant reads results as JSON.
+  formats: [html, json]
