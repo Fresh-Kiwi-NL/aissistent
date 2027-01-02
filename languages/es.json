@@ -552,7 +552,7 @@
   "Usage per person": "Consumo por persona",
   "What everyone used, never what for": "Lo que consumió cada persona, nunca para qué",
   "Changes": "Cambios",
-  "See who changed what here": "Ver quién cambió qué aquí",
+  "See who changed what here, and who signed in from where": "Ver quién cambió qué aquí, y quién inició sesión y desde dónde",
   "Single sign-on": "Inicio de sesión único",
   "As powerful as an owner: this decides who gets in as whom": "Tan poderoso como ser propietario: decide quién entra y como quién",
   "Services in the network of the server": "Servicios en la red del servidor",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase no pudo registrar este teléfono. ¿Se creó la aplicación con tu configuración de Firebase? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "Las notificaciones están bloqueadas para esta aplicación. Permítelas primero en los ajustes del teléfono.",
   "Messages": "Mensajes",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Pon el teléfono en el centro. Sigo grabando con la pantalla apagada o mientras usas otra aplicación, pero no si cierras esta."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Pon el teléfono en el centro. Sigo grabando con la pantalla apagada o mientras usas otra aplicación, pero no si cierras esta.",
+  "Someone": "Alguien",
+  "Sign-ins": "Inicios de sesión",
+  "Who signed in, and who tried": "Quién inició sesión y quién lo intentó",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "Quién inició sesión en el último año y desde qué dirección, y los intentos fallidos. De cada tipo se guardan como máximo 60 por hora.",
+  "signed in from {about}": "inició sesión desde {about}",
+  "a wrong password was used, from {about}": "se usó una contraseña incorrecta, desde {about}",
+  "refused after too many wrong passwords, from {about}": "rechazado tras demasiadas contraseñas incorrectas, desde {about}",
+  "has no account here, tried from {about}": "no tiene cuenta aquí, intento desde {about}",
+  "the account is turned off, tried from {about}": "la cuenta está desactivada, intento desde {about}",
+  "not let in after single sign-on, from {about}": "sin acceso tras el inicio de sesión único, desde {about}"
  },
  "server": {
   "Not found.": "No encontrado.",

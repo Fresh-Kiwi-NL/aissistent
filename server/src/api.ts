@@ -92,7 +92,7 @@ api.post('/login', async (c) => {
   }
   // The same address and password in more than one organization: the app asks which one, and sends it along.
   if (found.length > 1) return c.json({ organizations: found.map((a) => { const { slug, name } = organizationOf(a.org_id); return { slug, name }; }) });
-  return c.json({ token: newSession(found[0], typeof input.device === 'string' ? input.device : 'Unknown device') });
+  return c.json({ token: newSession(found[0], typeof input.device === 'string' ? input.device : 'Unknown device', address(c)) });
 });
 openRoutes(api);
 

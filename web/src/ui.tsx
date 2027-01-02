@@ -298,3 +298,11 @@ export function ApprovalCard({ approval, where }: { approval: Approval; where?: 
     </section>
   );
 }
+
+/** Turns what a browser says about itself into something a person recognises. */
+export function deviceName(agent: string) {
+  const system = /iPhone|iPad|Android|Windows|Mac|CrOS|Linux/.exec(agent)?.[0];
+  const browser = /Edg|OPR|Firefox|SamsungBrowser|Chrome|Safari/.exec(agent)?.[0];
+  const names: Record<string, string> = { Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CrOS: 'Chromebook' };
+  return system && browser ? t('{browser} on {system}', { browser: names[browser] ?? browser, system: names[system] ?? system }) : agent;
+}

@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { LANGUAGES } from '../../languages/translate.mts';
-import { MANAGE, PERMISSIONS, USE } from './permissions.ts';
+import { MANAGE, PERMISSIONS, SIGN_INS, USE } from './permissions.ts';
 
 export const version = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
@@ -150,7 +150,7 @@ export const routes: Route[] = [
   ['GET', '/organization/sso', 'The settings of single sign-on', ref('Sso')],
   ['PATCH', '/organization/sso', 'Change single sign-on. When it is on, the service is asked first whether it works', ref('Sso'), obj(wantedSso)],
   ['GET', '/organization/usage', 'What each person used, never what for', obj({ monthly: { type: 'number' }, cap: { type: 'number', description: 'For everyone together, set by whoever runs the server.' }, month: { type: 'number', description: 'Dollars in this month, of everyone together.' }, gone: { ...obj({ tokens: n, cost: { type: 'number' }, unpriced: n }), description: 'Of people who were removed.' }, members: list(obj({ id: s, name: s, tokens: n, cost: { type: 'number' }, unpriced: { ...n, description: 'Tokens of models without a known price.' }, month: { type: 'number', description: 'Dollars in this month.' } })) }), undefined, ['days']],
-  ['GET', '/organization/log', 'What was changed in the organization', list(obj({ id: n, at: s, who: s, action: one('invited', 'joined', 'role', 'off', 'on', 'removed', 'link', 'password', 'password_link', 'unlinked', 'no_groups', 'email', 'role_saved', 'role_removed', 'look', 'rules', 'named', 'sso', 'shared_saved', 'shared_removed'), about: s })), undefined, ['before', 'limit']],
+  ['GET', '/organization/log', 'What was changed in the organization, and who signed in or tried to. "kind" is "changes" or "sign-ins"; without it you get both. Of a sign-in "about" says from where', list(obj({ id: n, at: s, who: s, action: one('invited', 'joined', 'role', 'off', 'on', 'removed', 'link', 'password', 'password_link', 'unlinked', 'no_groups', 'email', 'role_saved', 'role_removed', 'look', 'rules', 'named', 'sso', 'shared_saved', 'shared_removed', ...SIGN_INS), about: s })), undefined, ['before', 'limit', 'kind']],
   ['GET', '/organization/pages', 'What the organization wrote down for the assistant of everyone. Everyone in it can read this', list(ref('SharedPage'))],
   ['POST', '/organization/pages', 'Add a page for everyone', ref('SharedPage'), obj({ title: s, text: s, ...resend })],
   ['PATCH', '/organization/pages/{id}', 'Change a page', ref('SharedPage'), obj({ 'title?': s, 'text?': s })],

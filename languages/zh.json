@@ -552,7 +552,7 @@
   "Usage per person": "每人用量",
   "What everyone used, never what for": "每个人用了多少，但从不显示用在哪里",
   "Changes": "更改记录",
-  "See who changed what here": "查看谁在这里改了什么",
+  "See who changed what here, and who signed in from where": "查看谁在这里更改了什么，以及谁从哪里登录",
   "Single sign-on": "单点登录",
   "As powerful as an owner: this decides who gets in as whom": "和所有者一样有权力：它决定谁能进来，以及以谁的身份进来",
   "Services in the network of the server": "服务器网络中的服务",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase 无法注册这部手机。应用是用你的 Firebase 设置构建的吗？（{reason}）",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "此应用的通知已被阻止。请先在手机设置中允许。",
   "Messages": "消息",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "把手机放在中间。屏幕关闭或你使用其他应用时我会继续录音，但关闭此应用后就会停止。"
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "把手机放在中间。屏幕关闭或你使用其他应用时我会继续录音，但关闭此应用后就会停止。",
+  "Someone": "某人",
+  "Sign-ins": "登录记录",
+  "Who signed in, and who tried": "谁登录了，谁尝试过",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "过去一年里谁从哪个地址登录，以及失败的尝试。每种每小时最多保留 60 条。",
+  "signed in from {about}": "从 {about} 登录",
+  "a wrong password was used, from {about}": "使用了错误的密码，来自 {about}",
+  "refused after too many wrong passwords, from {about}": "密码错误次数过多，已被拒绝，来自 {about}",
+  "has no account here, tried from {about}": "在这里没有账户，尝试来自 {about}",
+  "the account is turned off, tried from {about}": "账户已停用，尝试来自 {about}",
+  "not let in after single sign-on, from {about}": "单点登录后未获准进入，来自 {about}"
  },
  "server": {
   "Not found.": "未找到。",

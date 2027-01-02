@@ -552,7 +552,7 @@
   "Usage per person": "الاستهلاك لكل شخص",
   "What everyone used, never what for": "كم استهلك كل شخص، وليس فيمَ أبدًا",
   "Changes": "التغييرات",
-  "See who changed what here": "معرفة من غيّر ماذا هنا",
+  "See who changed what here, and who signed in from where": "معرفة من غيّر ماذا هنا، ومن سجّل الدخول ومن أين",
   "Single sign-on": "تسجيل الدخول الموحد",
   "As powerful as an owner: this decides who gets in as whom": "بقوة صلاحية المالك: يحدد هذا من يدخل وبصفة من",
   "Services in the network of the server": "الخدمات في شبكة الخادم",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "تعذر على Firebase تسجيل هذا الهاتف. هل بُني التطبيق بإعدادات Firebase الخاصة بك؟ ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "الإشعارات محظورة لهذا التطبيق. اسمح بها أولًا في إعدادات هاتفك.",
   "Messages": "الرسائل",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "ضع الهاتف في الوسط. أستمر عندما تكون الشاشة مطفأة أو عندما تستخدم تطبيقًا آخر، لكن ليس عندما تغلق هذا التطبيق."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "ضع الهاتف في الوسط. أستمر عندما تكون الشاشة مطفأة أو عندما تستخدم تطبيقًا آخر، لكن ليس عندما تغلق هذا التطبيق.",
+  "Someone": "شخص ما",
+  "Sign-ins": "عمليات تسجيل الدخول",
+  "Who signed in, and who tried": "من سجّل الدخول، ومن حاول",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "من سجّل الدخول خلال السنة الأخيرة ومن أي عنوان، والمحاولات الفاشلة. يُحفظ من كل نوع 60 على الأكثر في الساعة.",
+  "signed in from {about}": "تسجيل دخول من {about}",
+  "a wrong password was used, from {about}": "استُخدمت كلمة مرور خاطئة، من {about}",
+  "refused after too many wrong passwords, from {about}": "رُفض بعد عدد كبير من كلمات المرور الخاطئة، من {about}",
+  "has no account here, tried from {about}": "ليس لديه حساب هنا، محاولة من {about}",
+  "the account is turned off, tried from {about}": "الحساب متوقف، محاولة من {about}",
+  "not let in after single sign-on, from {about}": "لم يُسمح بالدخول بعد تسجيل الدخول الموحّد، من {about}"
  },
  "server": {
   "Not found.": "غير موجود.",

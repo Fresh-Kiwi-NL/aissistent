@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
 import { accountOf, accountsDb, activate, addAccount, byEmail, cleanEmail, cleanName, hash, label, organizationOf, owners, record, rolesOf, type Account, type Organization } from './accounts.ts';
-import { endPasswordSessions } from './auth.ts';
+import { endPasswordSessions, noteRefused } from './auth.ts';
 import { now, OWNER } from './db.ts';
 import { outward } from './web.ts';
 
@@ -81,7 +81,7 @@ export async function start(organization: Organization, origin: string, device: 
 }
 
 /** The service sends the user back with an answer. What comes out is a code that works once, for a short time, together with the key. */
-export async function answer(query: URLSearchParams) {
+export async function answer(query: URLSearchParams, from: string) {
   const state = query.get('state') ?? '';
   const attempt = get<Attempt>('SELECT * FROM sso_attempts WHERE state = ? AND code_hash IS NULL AND created_at > ?', state, ago(15));
   if (!attempt) return '-';
@@ -103,7 +103,11 @@ export async function answer(query: URLSearchParams) {
       const more = await oidc.fetchUserInfo(config, tokens.access_token, String(claims.sub)).catch((e) => { if (incomplete) throw e; return {}; });
       for (const [name, value] of Object.entries(more)) claims[name] ??= value;
     }
-    const account = whoIs(organization, sso, claims);
+    let account: Account;
+    try { account = whoIs(organization, sso, claims); } catch (e) {
+      if (e instanceof Refusal) noteRefused(organization.id, typeof claims.email === 'string' ? cleanName(claims.email) : '', from);
+      throw e;
+    }
     exec('UPDATE sso_attempts SET account_id = ?, created_at = ? WHERE state = ?', account.id, now(), state);
   } catch (e) {
     if (!(e instanceof Refusal)) console.error('Single sign-on failed:', (e as Error).message, (e as Error).cause ?? '');

@@ -6,7 +6,7 @@ import { config } from './config.ts';
 import { needed, newFolder, now, openDatabase, OWNER } from './db.ts';
 import { publish } from './events.ts';
 import { removeFolder, removeFolderNow } from './folders.ts';
-import { BUILT_IN, isPermission, type Permission } from './permissions.ts';
+import { BUILT_IN, isPermission, SIGN_INS, type Permission } from './permissions.ts';
 import { addSpace, dropSpace, inSpace, space, spaceOf } from './space.ts';
 
 /**
@@ -144,6 +144,14 @@ export function announce(orgId: string, only?: string) {
 export function record(orgId: string, who: string, action: string, about = '') {
   exec('INSERT INTO log (org_id, at, who, action, about) VALUES (?, ?, ?, ?, ?)', orgId, now(), who, action, about);
   exec('DELETE FROM log WHERE at < ?', new Date(Date.now() - 365 * 86_400_000).toISOString());
+}
+const recent = new Map<string, { since: number; count: number }>();
+/** Notes a sign-in, or an attempt. Someone outside can cause these, so of each kind it keeps at most a number an hour for one account, or for everyone without one. */
+export function recordSignIn(orgId: string, who: string, action: (typeof SIGN_INS)[number], from: string, accountId: string, most = 60) {
+  const key = `${orgId} ${action} ${accountId}`, last = recent.get(key);
+  const count = last && last.since > Date.now() - 3_600_000 ? last : { since: Date.now(), count: 0 };
+  recent.set(key, count);
+  if (++count.count <= most) record(orgId, who, action, from);
 }
 /** For when it could not be opened at the start of the server, and that was solved since. */
 export const reopen = (account: Account) => { if (!spaceOf(account.id) && account.state === 'active') activate(account); return spaceOf(account.id); };

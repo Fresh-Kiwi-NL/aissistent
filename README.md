@@ -309,12 +309,14 @@ Nothing here is needed when you use it alone. Invite someone under Settings, Peo
 
 **Invitations** are links that you send yourself, because the server does not send mail. A link works once, for 7 days. Someone who forgot their password gets a new link the same way. Whoever opens a link gets in, so send it to that person only; under Changes you can see who made which link, and who changed an email address.
 
+**Sign-ins**, in the same list of settings, shows for a year who signed in, from which address and on which device, and attempts that failed: wrong passwords, addresses without an account, accounts that are turned off. It is for whoever may see Changes, also while you are still alone. Of each kind at most 60 an hour are kept, so that nobody can fill your disk with it. Behind a proxy or tunnel of your own, set `TRUST_PROXY`, or every line shows the address of the proxy.
+
 **Roles** say what someone may do. There are four, and you can add your own from the same permissions:
 
 | Role | May do |
 |---|---|
 | Owner | Everything, including single sign-on |
-| Admin | Everything with the assistant, and manage people, roles, look and rules, and see usage and changes |
+| Admin | Everything with the assistant, and manage people, roles, look and rules, and see usage, changes and sign-ins |
 | Member | Everything with the assistant: tasks, browser, code, pictures, talking, connected services, choosing a model |
 | Guest | Conversations, memories, files and searching the web |
 

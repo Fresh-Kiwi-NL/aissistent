@@ -553,6 +553,39 @@ test('what is kept to see that the password of the server changed is slow to gue
   } finally { await mine.close(); }
 });
 
+test('the log says who signed in from where, and which attempts failed', async () => {
+  const mine = await harness();
+  const from = (ip: string, body: object) => fetch(`${mine.base}/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) }).then((r) => r.status);
+  const log = async (kind = 'sign-ins') => (await mine.call('GET', `/organization/log?limit=500&kind=${kind}`)).body.map((l: any) => [l.who, l.action, l.about]);
+  try {
+    await from('::ffff:9.7.0.1', { password: PASSWORD, device: 'Phone <b>' });
+    assert.deepEqual((await log())[0], ['Owner', 'signed_in', '9.7.0.1 (Phone b)']);
+    const { token } = (await mine.call('POST', '/organization/members', { email: 'eva@log.example', mine: { email: 'boss@log.example', organization: 'Log' } })).body;
+    await mine.call('POST', `/invites/${token}`, { password: STRONG, name: 'Eva' });
+    const before = (await log()).length;
+    await Promise.all([
+      (async () => { for (let i = 0; i < 12; i++) await from('9.7.0.2', { email: 'eva@log.example', password: 'not this one' }); })(),
+      from('9.7.0.3', { password: 'not this one' }),
+      from('9.7.0.4', { email: 'nobody@log.example', password: 'not this one' }),
+      from('9.7.0.4', { email: 'my secret password', password: 'x' }),
+    ]);
+    assert.equal(await from('9.7.0.5', { email: 'eva@log.example', password: STRONG, device: 'Laptop' }), 200);
+    const lines = (await log()).slice(0, -before);
+    assert.equal(lines.filter((l: string[]) => l[1] === 'wrong_password' && l[0] === 'Eva' && l[2] === '9.7.0.2').length, 10);
+    assert.equal(lines.filter((l: string[]) => l[1] === 'locked_out').length, 1, 'once an hour is enough');
+    for (const line of [['Eva', 'locked_out', '9.7.0.2'], ['boss@log.example', 'wrong_password', '9.7.0.3'], ['nobody@log.example', 'unknown_address', '9.7.0.4'], ['', 'unknown_address', '9.7.0.4'], ['Eva', 'signed_in', '9.7.0.5 (Laptop)']])
+      assert.ok(lines.some((l: string[]) => l.join('|') === line.join('|')), line.join());
+    assert.equal(lines.length, 15);
+    assert.doesNotMatch(JSON.stringify(lines), /secret|not this one/);
+    const changes = await log('changes');
+    assert.ok(changes.some((l: string[]) => l[1] === 'invited') && !changes.some((l: string[]) => l[1] === 'signed_in'));
+    const eva = (await mine.call('GET', '/organization/members')).body.members.find((m: any) => m.email === 'eva@log.example');
+    await mine.call('PATCH', `/organization/members/${eva.id}`, { active: false });
+    assert.equal(await from('9.7.0.6', { email: 'eva@log.example', password: STRONG }), 403);
+    assert.deepEqual((await log())[0], ['Eva', 'account_off', '9.7.0.6']);
+  } finally { await mine.close(); }
+});
+
 test('whoever changes the address of someone else cannot get in without them seeing it', async () => {
   const [boss, jan] = [await join('boss2@example.com', 'admin'), await join('jantje@example.com')];
   assert.equal((await call('PATCH', `/organization/members/${jan.id}`, { name: 'Jan' }, boss.token)).status, 200);
@@ -657,6 +690,9 @@ test('single sign-on: linking, joining, groups, and what is refused', async () =
     assert.match(await no({ sub: 's-mia', email: 'mia@example.com' }, { key: 'of another device' }), /another device/);
     assert.match(await no({ sub: 's-mia' }, { state: 'made-up' }), /too long/);
 
+    const noted = (await call('GET', '/organization/log?kind=sign-ins&limit=500')).body;
+    assert.ok(noted.some((l: any) => l.action === 'sso_refused' && l.who.includes('@') && l.about));
+    assert.ok(noted.some((l: any) => l.action === 'signed_in' && l.who === 'mia'));
     await call('PATCH', '/organization/sso', { autoCreate: true, domains: ['@Work.example'], defaultRole: 'guest', groups: [{ group: 'it', role: 'admin' }] });
     const me = async (who: Record<string, unknown>) => (await call('GET', '/settings', undefined, (await (await comeBack(who)).finish()).body.token)).body.me;
     assert.equal((await me({ sub: 's-new', email: 'new@work.example', name: 'Nina New', groups: ['it', 'all'] })).role, 'admin');

@@ -552,7 +552,7 @@
   "Usage per person": "Расход по людям",
   "What everyone used, never what for": "Сколько израсходовал каждый, но никогда на что",
   "Changes": "Изменения",
-  "See who changed what here": "Видеть, кто что здесь изменил",
+  "See who changed what here, and who signed in from where": "Видеть, кто что здесь изменил и кто откуда входил",
   "Single sign-on": "Единый вход",
   "As powerful as an owner: this decides who gets in as whom": "Даёт столько же власти, сколько у владельца: здесь решается, кто войдёт и под чьим именем",
   "Services in the network of the server": "Сервисы в сети сервера",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase не удалось зарегистрировать этот телефон. Приложение собрано с вашими настройками Firebase? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "Уведомления для этого приложения заблокированы. Сначала разрешите их в настройках телефона.",
   "Messages": "Сообщения",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Положите телефон посередине. Я продолжаю запись при выключенном экране и когда вы пользуетесь другим приложением, но не когда вы закрываете это."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Положите телефон посередине. Я продолжаю запись при выключенном экране и когда вы пользуетесь другим приложением, но не когда вы закрываете это.",
+  "Someone": "Кто-то",
+  "Sign-ins": "Входы",
+  "Who signed in, and who tried": "Кто входил и кто пытался",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "Кто входил за последний год и с какого адреса, а также неудачные попытки. Каждого вида хранится не более 60 в час.",
+  "signed in from {about}": "вход с адреса {about}",
+  "a wrong password was used, from {about}": "использован неверный пароль, с адреса {about}",
+  "refused after too many wrong passwords, from {about}": "отказано после слишком многих неверных паролей, с адреса {about}",
+  "has no account here, tried from {about}": "здесь нет аккаунта, попытка с адреса {about}",
+  "the account is turned off, tried from {about}": "аккаунт отключён, попытка с адреса {about}",
+  "not let in after single sign-on, from {about}": "отказано после единого входа, с адреса {about}"
  },
  "server": {
   "Not found.": "Не найдено.",

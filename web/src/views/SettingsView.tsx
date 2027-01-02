@@ -5,8 +5,8 @@ import { confirmed } from '../ask';
 import { count, duration, modelName, toolTitle, when } from '../format';
 import { go, useAction, useCopy, useResource, useWide } from '../hooks';
 import { disablePush, enablePush, pushOn, pushSupported } from '../push';
-import { Icon, Menu, ModelSheet, Notice, Sheet, Title, useCan } from '../ui';
-import { Account, Changes, LookSettings, Organizations, People, RuleSettings, SsoSettings, TeamUsage } from './OrganizationView';
+import { Icon, Menu, ModelSheet, Notice, Sheet, Title, useCan, deviceName } from '../ui';
+import { Account, Changes, LookSettings, Organizations, People, RuleSettings, SignIns, SsoSettings, TeamUsage } from './OrganizationView';
 import { AboutOrganization, SharedSettings } from './Shared';
 import { SkillEditor, skillName, type SkillForm } from './SkillEditor';
 import { LANGUAGES, type Language } from '../../../languages/translate.mts';
@@ -428,13 +428,6 @@ function UsageCard({ settings, reload }: { settings: Settings; reload: () => Pro
   );
 }
 
-/** Turns what a browser says about itself into something a person recognises. */
-function deviceName(agent: string) {
-  const system = /iPhone|iPad|Android|Windows|Mac|CrOS|Linux/.exec(agent)?.[0];
-  const browser = /Edg|OPR|Firefox|SamsungBrowser|Chrome|Safari/.exec(agent)?.[0];
-  const names: Record<string, string> = { Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CrOS: 'Chromebook' };
-  return system && browser ? t('{browser} on {system}', { browser: names[browser] ?? browser, system: names[system] ?? system }) : agent;
-}
 /** Several people can use the app, each on their own phone. */
 function Person({ device, reload }: { device: Device; reload: () => Promise<void> }) {
   const [name, setName] = useState(device.person);
@@ -502,13 +495,14 @@ const TEAM: typeof SECTIONS = {
   sso: ['Single sign-on', 'Sign in with the account of your work', (p) => <SsoSettings {...p} />, 'sso'],
   costs: ['Usage per person', 'How much everyone used', () => <TeamUsage />, 'usage'],
   changes: ['Changes', 'Who changed what', () => <Changes />, 'log'],
+  signins: ['Sign-ins', 'Who signed in, and who tried', () => <SignIns />, 'log'],
   organizations: ['Organizations', 'Everyone who shares this server', (p) => <Organizations {...p} />, 'owner'],
 };
 const ALL = { ...SECTIONS, ...TEAM };
 /** What only means something with more people. Someone alone does not see it in the list. */
 const FOR_MORE = ['rules', 'sso', 'costs', 'changes'];
 
-const ICONS: Record<string, Parameters<typeof Icon>[0]['name']> = { general: 'user', models: 'spark', notifications: 'bell', connections: 'plug', permissions: 'shield', skills: 'hat', usage: 'bars', devices: 'phone', account: 'card', people: 'people', look: 'picture', shared: 'hat', rules: 'tick', sso: 'key', costs: 'bars', changes: 'clock', organizations: 'globe' };
+const ICONS: Record<string, Parameters<typeof Icon>[0]['name']> = { general: 'user', models: 'spark', notifications: 'bell', connections: 'plug', permissions: 'shield', skills: 'hat', usage: 'bars', devices: 'phone', account: 'card', people: 'people', look: 'picture', shared: 'hat', rules: 'tick', sso: 'key', costs: 'bars', changes: 'clock', signins: 'key', organizations: 'globe' };
 export const sectionTitle = (section: string) => (Object.hasOwn(ALL, section) ? t(ALL[section][0]) : '');
 export function SettingsView({ section = '', ...props }: Props & { section?: string }) {
   const can = useCan();
@@ -526,7 +520,7 @@ export function SettingsView({ section = '', ...props }: Props & { section?: str
     <main className={`page settings ${page ? 'inside' : ''}`}>
       <div className="stack sections">
         <div className="section-head"><h1>{t('Settings')}</h1></div>
-        {listOf(alone && visible(TEAM.look) ? { ...SECTIONS, look: TEAM.look } : SECTIONS)}
+        {listOf(alone ? { ...SECTIONS, signins: TEAM.signins, look: TEAM.look } : SECTIONS)}
         {Object.values(TEAM).some(visible) && <><h2 className="team">{alone ? t('For more people') : organization.name}</h2>{listOf(alone ? { people: TEAM.people, shared: TEAM.shared, organizations: TEAM.organizations } : TEAM)}</>}
         <p className="quiet">{t('Version {number}', { number: props.settings.version })}</p>
       </div>

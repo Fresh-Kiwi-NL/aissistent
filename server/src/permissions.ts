@@ -13,3 +13,5 @@ export const BUILT_IN: Record<string, { name: string; permissions: readonly Perm
   member: { name: 'Member', permissions: USE },
   guest: { name: 'Guest', permissions: [] },
 };
+/** What the log keeps about getting in, next to what was changed. */
+export const SIGN_INS = ['signed_in', 'wrong_password', 'locked_out', 'unknown_address', 'account_off', 'sso_refused'] as const;
