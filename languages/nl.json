@@ -552,7 +552,7 @@
   "Usage per person": "Verbruik per persoon",
   "What everyone used, never what for": "Wat iedereen verbruikte, nooit waarvoor",
   "Changes": "Wijzigingen",
-  "See who changed what here": "Zien wie hier wat heeft gewijzigd",
+  "See who changed what here, and who signed in from where": "Zien wie hier wat heeft gewijzigd, en wie waarvandaan is ingelogd",
   "Single sign-on": "Single sign-on",
   "As powerful as an owner: this decides who gets in as whom": "Even machtig als een eigenaar: dit bepaalt wie als wie binnenkomt",
   "Services in the network of the server": "Diensten in het netwerk van de server",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase kon deze telefoon niet aanmelden. Is de app gemaakt met jouw Firebase-instellingen? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "Meldingen zijn geblokkeerd voor deze app. Sta ze eerst toe in de instellingen van je telefoon.",
   "Messages": "Berichten",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Leg de telefoon in het midden. Ik ga door als het scherm uit is of als je een andere app gebruikt, maar niet als je deze app afsluit."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Leg de telefoon in het midden. Ik ga door als het scherm uit is of als je een andere app gebruikt, maar niet als je deze app afsluit.",
+  "Someone": "Iemand",
+  "Sign-ins": "Aanmeldingen",
+  "Who signed in, and who tried": "Wie is ingelogd, en wie het probeerde",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "Wie het laatste jaar is ingelogd en vanaf welk adres, en pogingen die mislukten. Van elke soort worden er hoogstens 60 per uur bewaard.",
+  "signed in from {about}": "ingelogd vanaf {about}",
+  "a wrong password was used, from {about}": "er is een verkeerd wachtwoord gebruikt, vanaf {about}",
+  "refused after too many wrong passwords, from {about}": "geweigerd na te veel verkeerde wachtwoorden, vanaf {about}",
+  "has no account here, tried from {about}": "heeft hier geen account, geprobeerd vanaf {about}",
+  "the account is turned off, tried from {about}": "het account staat uit, geprobeerd vanaf {about}",
+  "not let in after single sign-on, from {about}": "niet binnengelaten na single sign-on, vanaf {about}"
  },
  "server": {
   "Not found.": "Niet gevonden.",

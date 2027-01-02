@@ -6,7 +6,7 @@ import { useAction, useCopy, useDraft, useResource } from '../hooks';
 import { locale, t, type Key } from '../i18n';
 import { contrast, example, showLook, showSavedLook, useWideLogo, type Look, type MascotKind } from '../look';
 import { Logo, Mascot } from '../Mascot';
-import { Icon, Loading, Menu, ModelSheet, Notice, Sheet, useCan } from '../ui';
+import { Icon, Loading, Menu, ModelSheet, Notice, Sheet, useCan, deviceName } from '../ui';
 
 type Props = { settings: Settings; reload: () => Promise<void> };
 
@@ -15,7 +15,7 @@ const ALLOWS: Record<Permission, [title: Key, about: Key]> = {
   tasks: ['Tasks and check-ins', 'Work on a schedule, also when nobody is there'], browser: ['The browser', 'Use websites, with their own sign-ins'], code: ['Programs', 'Calculate and make files with code'],
   images: ['Making pictures', 'Every picture costs money'], voice: ['Talking', 'Speech and live talking'], connections: ['Connected services', 'Their own mail, calendar and other services'], models: ['Choosing a model', 'Otherwise everyone uses the usual one'],
   members: ['People', 'Invite people, change their role, turn them off and remove them'], roles: ['Roles', 'Add and change roles'], organization: ['Look, rules and what everyone gets', 'Name, colours, models, limits, and context, skills and routines for everyone'],
-  usage: ['Usage per person', 'What everyone used, never what for'], log: ['Changes', 'See who changed what here'], sso: ['Single sign-on', 'As powerful as an owner: this decides who gets in as whom'], local: ['Services in the network of the server', 'Connect things that are not on the internet'],
+  usage: ['Usage per person', 'What everyone used, never what for'], log: ['Changes', 'See who changed what here, and who signed in from where'], sso: ['Single sign-on', 'As powerful as an owner: this decides who gets in as whom'], local: ['Services in the network of the server', 'Connect things that are not on the internet'],
 };
 const USE: Permission[] = ['tasks', 'browser', 'code', 'images', 'voice', 'connections', 'models'];
 const MANAGE: Permission[] = ['members', 'roles', 'organization', 'usage', 'log', 'sso', 'local'];
@@ -435,17 +435,21 @@ const DID: Record<string, Key> = {
   invited: 'invited {about}', joined: 'joined', role: 'changed the role of {about}', off: 'turned off {about}', on: 'turned on {about}', removed: 'removed {about}', link: 'made a link for a new password for {about}', password: 'chose a new password', password_link: 'chose a new password with a link that {about} made', unlinked: 'unlinked {about} from single sign-on', no_groups: 'said nothing about the groups of {about}, so the role stayed the same', email: 'changed the email address of {about}',
   role_saved: 'saved the role {about}', role_removed: 'removed the role {about}', look: 'changed the look', rules: 'changed the rules', named: 'named the organization {about}', sso: 'changed single sign-on',
   shared_saved: 'saved {about} for everyone', shared_removed: 'removed {about} for everyone',
+  signed_in: 'signed in from {about}', wrong_password: 'a wrong password was used, from {about}', locked_out: 'refused after too many wrong passwords, from {about}', unknown_address: 'has no account here, tried from {about}',
+  account_off: 'the account is turned off, tried from {about}', sso_refused: 'not let in after single sign-on, from {about}',
 };
-/** A new role is written as "Anna → Admin". The standard roles are called differently in every language. */
-const aboutOf = ({ action, about }: { action: string; about: string }) => { const [who, role] = action === 'role' ? about.split(' → ') : []; return role ? `${who} → ${roleTitle({ id: role.toLowerCase(), name: role })}` : about; };
-export function Changes() {
+/** A sign-in says which browser it was, and a new role is written as "Anna → Admin". The standard roles are called differently in every language. */
+const aboutOf = ({ action, about }: { action: string; about: string }) => { if (action === 'signed_in') return about.replace(/\((.*)\)$/, (_all, agent: string) => `(${deviceName(agent)})`); const [who, role] = action === 'role' ? about.split(' → ') : []; return role ? `${who} → ${roleTitle({ id: role.toLowerCase(), name: role })}` : about; };
+export const Changes = () => <Log kind="changes" about={t('What was changed here in the last year. What people talk about is not in it.')} />;
+export const SignIns = () => <Log kind="sign-ins" about={t('Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.')} />;
+function Log({ kind, about }: { kind: 'changes' | 'sign-ins'; about: string }) {
   const [limit, setLimit] = useState(50);
-  const { data, error } = useResource<{ id: number; at: string; who: string; action: string; about: string }[]>(`/organization/log?limit=${limit}`, ['settings']);
-  return <><p className="quiet">{t('What was changed here in the last year. What people talk about is not in it.')}</p>
+  const { data, error } = useResource<{ id: number; at: string; who: string; action: string; about: string }[]>(`/organization/log?kind=${kind}&limit=${limit}`, ['settings']);
+  return <><p className="quiet">{about}</p>
   <section className="card">
     <Notice>{error}</Notice>
     {!data && !error && <Loading like="rows" />}
-    <ul className="list rows">{data?.map((l) => <li key={l.id}><span><b dir="auto">{l.who}</b>: {DID[l.action] ? t(DID[l.action], { about: `\u2068${aboutOf(l)}\u2069` }) : l.action}{l.action === 'rules' && l.about && <q dir="auto">{l.about}</q>}<small>{when(l.at)}</small></span></li>)}</ul>
+    <ul className="list rows">{data?.map((l) => <li key={l.id}><span><b dir="auto">{l.who || t('Someone')}</b>: {DID[l.action] ? t(DID[l.action], { about: `\u2068${aboutOf(l)}\u2069` }) : l.action}{l.action === 'rules' && l.about && <q dir="auto">{l.about}</q>}<small>{when(l.at)}</small></span></li>)}</ul>
     {data?.length === 0 && <p>{t('Nothing yet.')}</p>}
     {data?.length === limit && <button className="plain small all" onClick={() => setLimit(limit + 200)}>{t('Earlier')}<Icon name="down" /></button>}
   </section></>;

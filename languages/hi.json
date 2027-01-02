@@ -552,7 +552,7 @@
   "Usage per person": "हर व्यक्ति की खपत",
   "What everyone used, never what for": "किसने कितना इस्तेमाल किया, किसलिए यह कभी नहीं",
   "Changes": "बदलाव",
-  "See who changed what here": "देखना कि यहाँ किसने क्या बदला",
+  "See who changed what here, and who signed in from where": "देखें कि यहाँ किसने क्या बदला, और किसने कहाँ से साइन इन किया",
   "Single sign-on": "सिंगल साइन-ऑन",
   "As powerful as an owner: this decides who gets in as whom": "मालिक जितनी ही ताकत: इससे तय होता है कि कौन और किसके रूप में अंदर आता है",
   "Services in the network of the server": "सर्वर के नेटवर्क की सेवाएँ",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase इस फ़ोन को पंजीकृत नहीं कर सका। क्या ऐप आपकी Firebase सेटिंग के साथ बनाया गया था? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "इस ऐप के लिए सूचनाएँ अवरुद्ध हैं। पहले फ़ोन की सेटिंग में उन्हें अनुमति दें।",
   "Messages": "संदेश",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "फ़ोन को बीच में रखें। स्क्रीन बंद होने पर या दूसरा ऐप इस्तेमाल करने पर भी मैं रिकॉर्ड करता रहूँगा, लेकिन यह ऐप बंद करने पर नहीं।"
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "फ़ोन को बीच में रखें। स्क्रीन बंद होने पर या दूसरा ऐप इस्तेमाल करने पर भी मैं रिकॉर्ड करता रहूँगा, लेकिन यह ऐप बंद करने पर नहीं।",
+  "Someone": "कोई",
+  "Sign-ins": "साइन-इन",
+  "Who signed in, and who tried": "किसने साइन इन किया, और किसने कोशिश की",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "पिछले एक साल में किसने और किस पते से साइन इन किया, और असफल कोशिशें। हर तरह की ज़्यादा से ज़्यादा 60 प्रति घंटा रखी जाती हैं।",
+  "signed in from {about}": "{about} से साइन इन किया",
+  "a wrong password was used, from {about}": "गलत पासवर्ड इस्तेमाल हुआ, {about} से",
+  "refused after too many wrong passwords, from {about}": "बहुत सारे गलत पासवर्ड के बाद रोका गया, {about} से",
+  "has no account here, tried from {about}": "यहाँ कोई खाता नहीं है, {about} से कोशिश की",
+  "the account is turned off, tried from {about}": "खाता बंद है, {about} से कोशिश की",
+  "not let in after single sign-on, from {about}": "सिंगल साइन-ऑन के बाद अंदर नहीं आने दिया गया, {about} से"
  },
  "server": {
   "Not found.": "नहीं मिला।",

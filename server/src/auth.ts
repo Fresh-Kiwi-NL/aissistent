@@ -1,6 +1,6 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
-import { accountOf, accountsDb, checkPassword, hash, organizationAt, organizationOf, reopen, type Account, type Organization } from './accounts.ts';
+import { accountOf, accountsDb, checkPassword, cleanEmail, hash, label, organizationAt, organizationOf, recordSignIn, reopen, type Account, type Organization } from './accounts.ts';
 import { config } from './config.ts';
 import { all, exec, get, kv, now, OWNER, primary } from './db.ts';
 import { inSpace, space, spaceOf, type Space } from './space.ts';
@@ -76,6 +76,17 @@ function tooOften(who: string, address: string) {
 }
 const LOCKED = () => new HTTPException(429, { message: 'Too many wrong passwords. Wait an hour, or ask who manages your organization for a new link.' });
 
+/** For the log: the address as people know it, without the way in which an IPv4 address is written as an IPv6 one. */
+const plainly = (address: string) => address.replace(/^::ffff:(?=.*\.)/i, '').slice(0, 60);
+const noteFor = (account: Account, action: 'wrong_password' | 'locked_out' | 'account_off', address: string) =>
+  recordSignIn(account.org_id, label(account), action, plainly(address), account.id, action === 'locked_out' ? 1 : undefined);
+/** An address that nobody has. What was typed is only kept when it is an email address, because it can also be a password in the wrong field. */
+function noteUnknown(typed: string, orgId: string, address: string) {
+  let who = '';
+  try { who = cleanEmail(typed); } catch { /* something else */ }
+  recordSignIn(orgId || accountOf(OWNER)!.org_id, who, 'unknown_address', plainly(address), '');
+}
+
 /** Whether this is the password of the server. Every guess at it counts for the owner, also without an address or with one that nobody has. */
 function asOwner(isOwners: boolean, address: string): 'yes' | 'no' | 'locked' {
   const owner = accountOf(OWNER)!, attempt = tooOften(OWNER, address);
@@ -94,6 +105,7 @@ export const login = (input: { email: string; password: string; organization: st
   // Whoever runs the server always gets in with the password of the server, whatever else is set.
   if (!input.email) {
     const answer = asOwner(isOwners, address);
+    if (answer !== 'yes') noteFor(accountOf(OWNER)!, answer === 'locked' ? 'locked_out' : 'wrong_password', address);
     if (answer === 'locked') throw LOCKED();
     return answer === 'yes' ? [accountOf(OWNER)!] : null;
   }
@@ -102,25 +114,30 @@ export const login = (input: { email: string; password: string; organization: st
   // An owner who never filled in an address may type one anyway. That it is locked is not said, or the answer would tell that nobody has this address.
   if (!candidates.length && !accountOf(OWNER)!.email && asOwner(isOwners, address) === 'yes') return [accountOf(OWNER)!];
   // Counts as well, or the answer would tell which addresses have an account.
-  if (!candidates.length) { if (!tooOften(`? ${hash(input.email.trim().toLowerCase())}`, address)) throw LOCKED(); await checkPassword(input.password, null); return null; }
+  if (!candidates.length) { noteUnknown(input.email, orgId, address); if (!tooOften(`? ${hash(input.email.trim().toLowerCase())}`, address)) throw LOCKED(); await checkPassword(input.password, null); return null; }
   const found: Account[] = [];
+  const failed: (() => void)[] = [];
   let refusal: Refusal | null = null, locked = false;
   for (const account of candidates.slice(0, 20)) {
     const attempt = tooOften(account.id, address);
-    if (!attempt && !knownFrom(accountFrom(account, address))) { locked = true; continue; }
+    if (!attempt && !knownFrom(accountFrom(account, address))) { locked = true; failed.push(() => noteFor(account, 'locked_out', address)); continue; }
     const { required, enabled } = JSON.parse(organizationOf(account.org_id).sso) as { required?: boolean; enabled?: boolean };
     const right = account.id === OWNER ? isOwners : await checkPassword(input.password, account.password);
-    if (!right) continue;
+    if (!right) { failed.push(() => noteFor(account, 'wrong_password', address)); continue; }
     wrong.set(account.id, wrong.get(account.id)!.filter((w) => w !== attempt));
-    if (account.state === 'off') { refusal ??= { off: true }; continue; }
+    if (account.state === 'off') { refusal ??= { off: true }; noteFor(account, 'account_off', address); continue; }
     // Owners keep their password, or a mistake in the settings would lock everyone out.
     if (required && enabled && account.role !== 'owner') { refusal = { service: organizationOf(account.org_id) }; continue; }
     remember(accountFrom(account, address));
     found.push(account);
   }
+  // Someone in two organizations has two passwords, and the right one for one is no attempt at the other.
+  if (!found.length && !refusal) for (const noteIt of failed) noteIt();
   if (locked && !found.length && !refusal) throw LOCKED();
   return found.length ? found : refusal;
 });
+/** Someone whom the sign-in service knows, but who does not get in here. */
+export const noteRefused = (orgId: string, who: string, address: string) => recordSignIn(orgId, who, 'sso_refused', plainly(address), '');
 /** The same brake for the links with which people choose a password. */
 export const throttled = guarded;
 
@@ -135,14 +152,16 @@ setInterval(() => {
 /** From now on everyone but the owners has to come in through the sign-in service, so sessions with a password do not go on forever. */
 export const endPasswordSessions = (orgId: string, days: number) => accountsDb.exec(`UPDATE tokens SET expires_at = ? WHERE expires_at IS NULL AND account_id IN (SELECT id FROM accounts WHERE org_id = ? AND role != 'owner')`, new Date(Date.now() + days * 24 * HOUR).toISOString(), orgId);
 
-/** Signs a device in. "days" is for organizations where the sign-in service has to agree again every so often. */
-export function newSession(account: Account, device: string, days?: number) {
+/** Signs a device in from an address. "days" is for organizations where the sign-in service has to agree again every so often. */
+export function newSession(account: Account, device: string, from: string, days?: number) {
   let target: Space | undefined;
   try { target = reopen(account); } catch (e) { console.error(`The space of account ${account.id} did not open:`, (e as Error).message); }
   if (!target) throw new HTTPException(503, { message: 'Your files could not be opened. Ask who runs this server to look at its log.' });
   const token = randomBytes(32).toString('base64url');
   accountsDb.exec('INSERT INTO tokens (token_hash, account_id, expires_at) VALUES (?, ?, ?)', hash(token), account.id, days ? new Date(Date.now() + days * 24 * HOUR).toISOString() : null);
   inSpace(target, () => exec('INSERT INTO sessions (token_hash, id, device, created_at, last_seen) VALUES (?, ?, ?, ?, ?)', hash(token), randomBytes(8).toString('hex'), device.slice(0, 200), now(), now()));
+  const name = device.replace(/[<>\s]+/g, ' ').trim().slice(0, 200);
+  recordSignIn(account.org_id, label(account), 'signed_in', name ? `${plainly(from)} (${name})` : plainly(from), account.id);
   return token;
 }
 

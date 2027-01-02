@@ -552,7 +552,7 @@
   "Usage per person": "Verbrauch pro Person",
   "What everyone used, never what for": "Was alle verbraucht haben, nie wofür",
   "Changes": "Änderungen",
-  "See who changed what here": "Sehen, wer hier was geändert hat",
+  "See who changed what here, and who signed in from where": "Sehen, wer hier was geändert hat und wer sich von wo angemeldet hat",
   "Single sign-on": "Single Sign-on",
   "As powerful as an owner: this decides who gets in as whom": "So mächtig wie ein Eigentümer: Das entscheidet, wer als wer hereinkommt",
   "Services in the network of the server": "Dienste im Netzwerk des Servers",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase konnte dieses Handy nicht registrieren. Wurde die App mit deinen Firebase-Einstellungen gebaut? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "Benachrichtigungen sind für diese App blockiert. Erlaube sie zuerst in den Einstellungen deines Handys.",
   "Messages": "Nachrichten",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Lege das Handy in die Mitte. Ich mache weiter, wenn der Bildschirm aus ist oder du eine andere App benutzt, aber nicht, wenn du diese App schließt."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Lege das Handy in die Mitte. Ich mache weiter, wenn der Bildschirm aus ist oder du eine andere App benutzt, aber nicht, wenn du diese App schließt.",
+  "Someone": "Jemand",
+  "Sign-ins": "Anmeldungen",
+  "Who signed in, and who tried": "Wer sich angemeldet hat und wer es versucht hat",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "Wer sich im letzten Jahr angemeldet hat und von welcher Adresse, sowie fehlgeschlagene Versuche. Von jeder Art werden höchstens 60 pro Stunde aufbewahrt.",
+  "signed in from {about}": "angemeldet von {about}",
+  "a wrong password was used, from {about}": "ein falsches Passwort wurde verwendet, von {about}",
+  "refused after too many wrong passwords, from {about}": "abgelehnt nach zu vielen falschen Passwörtern, von {about}",
+  "has no account here, tried from {about}": "hat hier kein Konto, versucht von {about}",
+  "the account is turned off, tried from {about}": "das Konto ist ausgeschaltet, versucht von {about}",
+  "not let in after single sign-on, from {about}": "nach Single Sign-on nicht eingelassen, von {about}"
  },
  "server": {
   "Not found.": "Nicht gefunden.",

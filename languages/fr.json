@@ -552,7 +552,7 @@
   "Usage per person": "Consommation par personne",
   "What everyone used, never what for": "Ce que chacun a consommé, jamais pour quoi",
   "Changes": "Modifications",
-  "See who changed what here": "Voir qui a changé quoi ici",
+  "See who changed what here, and who signed in from where": "Voir qui a modifié quoi ici, et qui s’est connecté depuis où",
   "Single sign-on": "Authentification unique",
   "As powerful as an owner: this decides who gets in as whom": "Aussi puissant qu’un propriétaire : cela décide qui entre et en tant que qui",
   "Services in the network of the server": "Services dans le réseau du serveur",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase n’a pas pu enregistrer ce téléphone. L’application a-t-elle été construite avec vos paramètres Firebase ? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "Les notifications sont bloquées pour cette application. Autorisez-les d’abord dans les réglages de votre téléphone.",
   "Messages": "Messages",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Posez le téléphone au milieu. Je continue quand l’écran est éteint ou quand vous utilisez une autre application, mais pas si vous fermez celle-ci."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Posez le téléphone au milieu. Je continue quand l’écran est éteint ou quand vous utilisez une autre application, mais pas si vous fermez celle-ci.",
+  "Someone": "Quelqu’un",
+  "Sign-ins": "Connexions",
+  "Who signed in, and who tried": "Qui s’est connecté, et qui a essayé",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "Qui s’est connecté au cours de la dernière année et depuis quelle adresse, et les tentatives échouées. Au plus 60 de chaque type sont conservées par heure.",
+  "signed in from {about}": "connexion depuis {about}",
+  "a wrong password was used, from {about}": "un mauvais mot de passe a été utilisé, depuis {about}",
+  "refused after too many wrong passwords, from {about}": "refus après trop de mauvais mots de passe, depuis {about}",
+  "has no account here, tried from {about}": "n’a pas de compte ici, essai depuis {about}",
+  "the account is turned off, tried from {about}": "le compte est désactivé, essai depuis {about}",
+  "not let in after single sign-on, from {about}": "accès refusé après l’authentification unique, depuis {about}"
  },
  "server": {
   "Not found.": "Introuvable.",

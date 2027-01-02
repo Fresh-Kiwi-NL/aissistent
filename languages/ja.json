@@ -552,7 +552,7 @@
   "Usage per person": "人ごとの使用量",
   "What everyone used, never what for": "各自の使用量だけで、何に使ったかは表示しません",
   "Changes": "変更履歴",
-  "See who changed what here": "ここで誰が何を変更したかを見ます",
+  "See who changed what here, and who signed in from where": "ここで誰が何を変更したか、誰がどこからサインインしたかを見る",
   "Single sign-on": "シングルサインオン",
   "As powerful as an owner: this decides who gets in as whom": "所有者と同じ強さの権限です。誰が誰として入れるかを決めます",
   "Services in the network of the server": "サーバーのネットワーク内のサービス",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase がこのスマートフォンを登録できませんでした。アプリはあなたの Firebase 設定で作成されていますか？（{reason}）",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "このアプリの通知はブロックされています。まずスマートフォンの設定で許可してください。",
   "Messages": "メッセージ",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "スマートフォンを中央に置いてください。画面が消えていても、ほかのアプリを使っていても録音を続けますが、このアプリを閉じると止まります。"
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "スマートフォンを中央に置いてください。画面が消えていても、ほかのアプリを使っていても録音を続けますが、このアプリを閉じると止まります。",
+  "Someone": "誰か",
+  "Sign-ins": "サインイン履歴",
+  "Who signed in, and who tried": "サインインした人と、試した人",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "過去1年間に誰がどのアドレスからサインインしたか、および失敗した試行。種類ごとに1時間あたり最大60件を保存します。",
+  "signed in from {about}": "{about} からサインイン",
+  "a wrong password was used, from {about}": "間違ったパスワードが使われました（{about} から）",
+  "refused after too many wrong passwords, from {about}": "間違ったパスワードが多すぎるため拒否（{about} から）",
+  "has no account here, tried from {about}": "ここにアカウントがありません（{about} から試行）",
+  "the account is turned off, tried from {about}": "アカウントはオフです（{about} から試行）",
+  "not let in after single sign-on, from {about}": "シングルサインオン後に入れませんでした（{about} から）"
  },
  "server": {
   "Not found.": "見つかりません。",

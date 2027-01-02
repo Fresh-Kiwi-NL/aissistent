@@ -7,7 +7,7 @@ import {
 import { endPasswordSessions, newSession, signOutEverywhere, signOutOthers, throttled } from './auth.ts';
 import { get, kv, now, OWNER } from './db.ts';
 import { randomUUID } from 'node:crypto';
-import { PERMISSIONS, type Permission } from './permissions.ts';
+import { PERMISSIONS, SIGN_INS, type Permission } from './permissions.ts';
 import { loadPrices } from './prices.ts';
 import { providers } from './providers/index.ts';
 import { address, bad, body, type Ctx, type Env, missing, needs, number, param, refused, text, stillMay } from './requests.ts';
@@ -84,7 +84,7 @@ export function openRoutes(api: Hono<Env>) {
       });
       const ready = account.state === 'active' ? accountOf(account.id)! : activate(account);
       record(ready.org_id, label(ready), account.state === 'invited' ? 'joined' : 'password_link', by);
-      return { token: newSession(ready, deviceOf(input)) };
+      return { token: newSession(ready, deviceOf(input), address(c)) };
     }));
     if (result === 'busy') throw busy();
     if (!result) throw new HTTPException(404, { message: 'This link was already used, or it is too old. Did you choose a password before? Then just sign in. Otherwise ask for a new link.' });
@@ -100,11 +100,11 @@ export function openRoutes(api: Hono<Env>) {
     if (!URL.canParse(origin) || !/^https?:$/.test(new URL(origin).protocol)) throw bad('"origin" must be the address of this server.');
     return c.json(await attempt(() => start(organization, new URL(origin).origin, deviceOf(input))));
   });
-  api.get('/sso/callback', async (c) => c.redirect(`/#/signed-in/${await answer(new URL(c.req.url).searchParams)}`));
+  api.get('/sso/callback', async (c) => c.redirect(`/#/signed-in/${await answer(new URL(c.req.url).searchParams, address(c))}`));
   api.post('/sso/finish', async (c) => {
     const input = await body(c);
     const { account, device } = await attempt(() => finish(text(input.code, 'code', 200), text(input.key, 'key', 200)));
-    return c.json({ token: newSession(account, device, DAYS) });
+    return c.json({ token: newSession(account, device, address(c), DAYS) });
   });
 }
 /** Owners keep a password when everyone else signs in with the service of the organization, or a mistake there would lock everyone out. */
@@ -441,7 +441,8 @@ export function accountRoutes(api: Hono<Env>) {
       gone: { tokens: total('tokens'), cost: total('cost'), unpriced: total('unpriced') },
     });
   });
-  api.get('/organization/log', needs('log'), (c) => c.json(all<{ id: number; at: string; who: string; action: string; about: string }>('SELECT id, at, who, action, about FROM log WHERE org_id = ? AND id < ? ORDER BY id DESC LIMIT ?', me().org_id, Number(c.req.query('before')) || 2 ** 52, number(c.req.query('limit'), 50, 500))));
+  const part = (kind?: string) => (kind === 'sign-ins' || kind === 'changes' ? ` AND action ${kind === 'changes' ? 'NOT ' : ''}IN (${SIGN_INS.map((a) => `'${a}'`).join()})` : '');
+  api.get('/organization/log', needs('log'), (c) => c.json(all<{ id: number; at: string; who: string; action: string; about: string }>(`SELECT id, at, who, action, about FROM log WHERE org_id = ? AND id < ?${part(c.req.query('kind'))} ORDER BY id DESC LIMIT ?`, me().org_id, Number(c.req.query('before')) || 2 ** 52, number(c.req.query('limit'), 50, 500))));
 
   // Organizations next to each other on one server. Only whoever runs it can add and remove them.
   const onlyOwner = async (_c: unknown, next: () => Promise<void>) => { if (me().id !== OWNER) throw refused(); await next(); };

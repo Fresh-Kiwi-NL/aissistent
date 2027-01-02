@@ -552,7 +552,7 @@
   "Usage per person": "Consumo per persona",
   "What everyone used, never what for": "Quanto ha consumato ognuno, mai per cosa",
   "Changes": "Modifiche",
-  "See who changed what here": "Vedere chi ha cambiato cosa qui",
+  "See who changed what here, and who signed in from where": "Vedere chi ha cambiato cosa qui, e chi ha effettuato l’accesso e da dove",
   "Single sign-on": "Accesso unico",
   "As powerful as an owner: this decides who gets in as whom": "Potente quanto un proprietario: decide chi entra e come chi",
   "Services in the network of the server": "Servizi nella rete del server",
@@ -934,7 +934,17 @@
   "Firebase could not register this phone. Was the app built with your Firebase settings? ({reason})": "Firebase non è riuscito a registrare questo telefono. L’app è stata creata con le tue impostazioni Firebase? ({reason})",
   "Notifications are blocked for this app. Allow them in the settings of your phone first.": "Le notifiche sono bloccate per questa app. Consentile prima nelle impostazioni del telefono.",
   "Messages": "Messaggi",
-  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Metti il telefono al centro. Continuo quando lo schermo è spento o quando usi un’altra app, ma non se chiudi questa."
+  "Put the phone in the middle. I go on when the screen is off or when you use another app, but not when you close this one.": "Metti il telefono al centro. Continuo quando lo schermo è spento o quando usi un’altra app, ma non se chiudi questa.",
+  "Someone": "Qualcuno",
+  "Sign-ins": "Accessi",
+  "Who signed in, and who tried": "Chi ha effettuato l’accesso e chi ci ha provato",
+  "Who signed in during the last year and from which address, and attempts that failed. Of each kind at most 60 an hour are kept.": "Chi ha effettuato l’accesso nell’ultimo anno e da quale indirizzo, e i tentativi falliti. Di ogni tipo se ne conservano al massimo 60 all’ora.",
+  "signed in from {about}": "accesso effettuato da {about}",
+  "a wrong password was used, from {about}": "è stata usata una password sbagliata, da {about}",
+  "refused after too many wrong passwords, from {about}": "rifiutato dopo troppe password sbagliate, da {about}",
+  "has no account here, tried from {about}": "non ha un account qui, tentativo da {about}",
+  "the account is turned off, tried from {about}": "l’account è disattivato, tentativo da {about}",
+  "not let in after single sign-on, from {about}": "accesso negato dopo il single sign-on, da {about}"
  },
  "server": {
   "Not found.": "Non trovato.",

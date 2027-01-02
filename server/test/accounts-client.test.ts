@@ -55,6 +55,8 @@ test('someone alone signs in with only the password, and invites a guest who see
   await owner.goto(`${home}#/settings`);
   await owner.getByRole('link', { name: /^People and roles/ }).waitFor();
   for (const later of [/^Rules and limits/, /^Single sign-on/, /^Usage per person/, /^Changes/]) assert.equal(await owner.getByRole('link', { name: later }).count(), 0, `alone: ${later}`);
+  await owner.getByRole('link', { name: /^Sign-ins/ }).click();
+  await owner.getByText(/signed in from .*127\.0\.0\.1 \(Chrome on \w+\)/).first().waitFor();
   await owner.goto(`${home}#/settings/people`);
   await button(owner, 'Invite someone').click();
   await owner.getByLabel('Their email address').fill('sam@example.com');
