@@ -91,7 +91,9 @@ function Main() {
   );
   const { data, reload } = settings;
   setServices(data.services);
-  const elsewhere = route !== '' && due.find((c) => c.id !== chatId);
+  // The update on screen needs no reminder of itself. A link of the assistant only has the first part of its id.
+  const heard = route.startsWith('listen/') ? route.split('/')[1] : '';
+  const elsewhere = route !== '' && due.find((c) => c.id !== chatId && !(heard && c.reminder!.taskId?.startsWith(heard)));
   return (
     <CanContext value={data.me.permissions}><NameContext value={data.assistantName}><PushKey value={!isNative || data.nativePush ? data.pushPublicKey : ''}><OpenFile value={setFile}><SpeechContext value={data.speech}><LiveContext value={data.live}><div className={`app ${chatId ? 'in-chat' : ''}`}>
       <aside>
