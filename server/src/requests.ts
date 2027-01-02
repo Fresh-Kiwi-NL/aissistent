@@ -31,7 +31,7 @@ export const taskInput = (input: Record<string, unknown>) => ({
   ...(input.title === undefined ? {} : { title: text(input.title, 'title', 200) }),
   ...(input.instructions === undefined ? {} : { instructions: text(input.instructions, 'instructions', 20_000) }),
   ...(typeof input.cron === 'string' ? { cron: input.cron } : {}), ...(typeof input.at === 'string' ? { at: input.at } : {}),
-  ...(input.on_event === true ? { on_event: true } : {}), ...(input.manual === true ? { manual: true } : {}), ...(typeof input.quiet === 'boolean' ? { quiet: input.quiet } : {}), ...(typeof input.person === 'string' ? { person: input.person.trim().slice(0, 40) } : {}),
+  ...(input.on_event === true ? { on_event: true } : {}), ...(input.manual === true ? { manual: true } : {}), ...(typeof input.quiet === 'boolean' ? { quiet: input.quiet } : {}), ...(typeof input.spoken === 'string' ? { spoken: input.spoken } : {}), ...(typeof input.person === 'string' ? { person: input.person.trim().slice(0, 40) } : {}),
 });
 export const number = (value: string | undefined, fallback: number, max: number) => Math.min(max, Math.max(1, Math.floor(Number(value)) || fallback));
 

@@ -8,7 +8,7 @@ import type { RunSource, Usage } from './types.ts';
 /** Kept apart from the conversations, so deleting one does not change what was used. */
 export const day = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 
-export function recordUsage(run: { model: string; source: RunSource | 'memory' | 'live' }, usage: Partial<Usage> & { pictures?: number; seconds?: number }) {
+export function recordUsage(run: { model: string; source: RunSource | 'memory' | 'live' | 'aloud' }, usage: Partial<Usage> & { pictures?: number; seconds?: number }) {
   const row = [day(), run.model, run.source, usage.input ?? 0, usage.output ?? 0, usage.cached ?? 0, usage.written ?? 0, usage.cost ?? 0, usage.pictures ?? 0, usage.seconds ?? 0];
   exec(`INSERT INTO usage (day, model, source, ${AMOUNTS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(day, model, source) DO UPDATE SET ${ADDED}`, ...row);
   // And for the organization, where it stays when this account is removed.
@@ -33,14 +33,14 @@ export const backgroundLimit = () => Number(kv.get('backgroundLimit') ?? 5_000_0
 type Row = { day: string; model: string; source: string; input: number; output: number; cached: number; written: number; cost: number; pictures: number; seconds: number };
 /** For the limit, a picture without a known price counts as this many dollars. That is on the high side for most models. */
 const PICTURE = 0.1;
-/** The same for a minute of live talking. */
+/** The same for a minute of live talking or reading aloud. */
 const MINUTE = 0.1;
 /** Sound costs more than text, and the list only has the prices of text. */
-const priceOf = (row: Row) => (row.source === 'live' ? null : estimate(row.model, row));
+const priceOf = (row: Row) => (row.source === 'live' || row.source === 'aloud' ? null : estimate(row.model, row));
 function backgroundToday() {
   let spent = 0, tokens = 0;
   for (const row of all<Row>(`SELECT * FROM usage WHERE day = ? AND source NOT IN ('user', 'live')`, day())) {
-    const cost = row.cost || (priceOf(row) ?? (row.pictures ? row.pictures * PICTURE : null));
+    const cost = row.cost || (priceOf(row) ?? (row.pictures ? row.pictures * PICTURE : row.seconds ? row.seconds / 60 * MINUTE : null));
     if (cost === null) tokens += row.input + row.output; else spent += cost;
   }
   return { spent, tokens };

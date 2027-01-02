@@ -144,6 +144,22 @@ export const dashboardMessage = (title: string, instructions: string, note = '',
 What it should show:
 ${instructions}`;
 
+/** What comes out is only heard, so it is written for the ear. "language" is its English name. */
+export const spokenMessage = (title: string, instructions: string, language: string, note = '', quiet = false) =>
+  `This is your spoken update "${title}". The user gets a notification, taps it, and a voice reads your answer to them. They are not there now, so do not ask questions.${note && ` ${note}`}
+
+1. Do all the work first: look up again everything that is asked. Never estimate or make up something you could not find; say in a few words that it is missing.
+2. Then give the update as your answer, in ${language}, whatever the language of the request, your sources and the rest of this conversation. Your whole answer is read aloud, so write nothing else in it.
+
+How it has to sound:
+- Like a friend who tells someone how their day looks: start with a few words of greeting that fit the time of day, then what matters most. End when it is said.
+- Whole sentences that are easy to follow by ear, in a natural order. No headings, lists, links, tables, symbols, emoji or Markdown, and no names of sources unless they matter.
+- Write numbers, times, dates, units and abbreviations the way people say them in ${language}. Round off where that is enough.
+- One to two minutes, so 150 to 300 words, unless the instructions ask for another length. Leave out what is not worth hearing. Something you told before only comes back when it still matters today.${quiet ? `\n\nThe user only wants to hear it when there is something to know. If there is nothing, answer with exactly ${NOTHING}.` : ''}
+
+What the user wants to hear:
+${instructions}`;
+
 export const helperMessage = (job: Job) =>
   `You are helping with one part of a larger job. Your answer goes back to the assistant that leads it, not to the user, so do not ask questions. Do only this part. Report the result with the facts, addresses of your sources, and what you could not find or do. Be complete but short.\n\n# ${job.title}\n${job.instructions}`;
 

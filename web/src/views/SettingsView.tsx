@@ -8,6 +8,7 @@ import { disablePush, enablePush, pushOn, pushSupported } from '../push';
 import { Icon, Menu, ModelSheet, Notice, Sheet, Title, useCan, deviceName } from '../ui';
 import { Account, Changes, LookSettings, Organizations, People, RuleSettings, SignIns, SsoSettings, TeamUsage } from './OrganizationView';
 import { AboutOrganization, SharedSettings } from './Shared';
+import { VoiceSettings } from './VoiceSettings';
 import { SkillEditor, skillName, type SkillForm } from './SkillEditor';
 import { LANGUAGES, type Language } from '../../../languages/translate.mts';
 import { fromServer, locale, setLanguage, t, useLanguage, type Key } from '../i18n';
@@ -370,7 +371,7 @@ function BrowserSettings() {
   );
 }
 
-const SOURCES: Record<string, Key> = { user: 'Conversations', task: 'Scheduled tasks', checkin: 'Check-ins', helper: 'Helpers', memory: 'Remembering', live: 'Live talking' };
+const SOURCES: Record<string, Key> = { user: 'Conversations', task: 'Scheduled tasks', checkin: 'Check-ins', helper: 'Helpers', memory: 'Remembering', live: 'Live talking', aloud: 'Reading aloud' };
 /** One bar for each of the last 30 days. The list under it says the same in numbers. */
 function Bars({ days, today, value, label }: { days: Usage['days']; today: string; value: (rows: Usage['days']) => number; label: (rows: Usage['days']) => string }) {
   const bars = Array.from({ length: 30 }, (_, i) => {
@@ -395,7 +396,7 @@ function UsageCard({ settings, reload }: { settings: Settings; reload: () => Pro
   const money = (dollars: number) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Math.max(dollars, 0.01));
   const money0 = new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(0);
   const show = ({ tokens, cost, sure, pictures, seconds, open }: ReturnType<typeof sum>, all = true) => [cost && (sure ? money(cost) : t('about {amount}', { amount: money(cost) })), (all || !cost) && (tokens > 0 || (!pictures && !seconds)) && size(tokens),
-    pictures > 0 && t('pictures: {number}', { number: pictures }), seconds > 0 && t('{time} of live talking', { time: duration(seconds * 1000) }), open && t('not all prices are known')].filter(Boolean).map((x) => `\u2068${x}\u2069`).join(' · ');
+    pictures > 0 && t('pictures: {number}', { number: pictures }), seconds > 0 && t('{time} of talking', { time: duration(seconds * 1000) }), open && t('not all prices are known')].filter(Boolean).map((x) => `\u2068${x}\u2069`).join(' · ');
   const size = (tokens: number) => t('{number} tokens', { number: count(tokens) });
   const groups = (key: 'model' | 'source') => [...new Set(data!.days.map((d) => d[key]))].map((name) => ({ name, ...sum(data!.days.filter((d) => d[key] === name)) })).sort((a, b) => b.tokens - a.tokens);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: settings.timezone }).format(new Date());
@@ -480,6 +481,7 @@ const SECTIONS: Record<string, [title: Key, about: Key, page: (props: Props) => 
   general: ['General', 'Name, your instructions, language, memory', (p) => <General key={p.settings.ownAssistantName + p.settings.customInstructions} {...p} />],
   models: ['Models', 'Which AI does the work', (p) => <ModelSettings {...p} />, 'models'],
   notifications: ['Notifications and check-ins', 'When I let you know something', (p) => <><Notifications settings={p.settings} />{p.settings.me.permissions.includes('tasks') && <CheckinPage />}</>],
+  voice: ['Voice', 'How I sound when I read to you', (p) => <VoiceSettings {...p} />],
   connections: ['Connected services', 'Mail, calendar, notes, your home', (p) => <><Connectors />{p.settings.browser && <BrowserSettings />}</>, 'connections'],
   permissions: ['What I may do', 'By myself, or after asking you', () => <Permissions />],
   skills: ['Skills', 'How I do certain kinds of work', (p) => <Skills organization={p.settings.organization.name} />],
@@ -502,7 +504,7 @@ const ALL = { ...SECTIONS, ...TEAM };
 /** What only means something with more people. Someone alone does not see it in the list. */
 const FOR_MORE = ['rules', 'sso', 'costs', 'changes'];
 
-const ICONS: Record<string, Parameters<typeof Icon>[0]['name']> = { general: 'user', models: 'spark', notifications: 'bell', connections: 'plug', permissions: 'shield', skills: 'hat', usage: 'bars', devices: 'phone', account: 'card', people: 'people', look: 'picture', shared: 'hat', rules: 'tick', sso: 'key', costs: 'bars', changes: 'clock', signins: 'key', organizations: 'globe' };
+const ICONS: Record<string, Parameters<typeof Icon>[0]['name']> = { general: 'user', models: 'spark', notifications: 'bell', voice: 'sound', connections: 'plug', permissions: 'shield', skills: 'hat', usage: 'bars', devices: 'phone', account: 'card', people: 'people', look: 'picture', shared: 'hat', rules: 'tick', sso: 'key', costs: 'bars', changes: 'clock', signins: 'key', organizations: 'globe' };
 export const sectionTitle = (section: string) => (Object.hasOwn(ALL, section) ? t(ALL[section][0]) : '');
 export function SettingsView({ section = '', ...props }: Props & { section?: string }) {
   const can = useCan();

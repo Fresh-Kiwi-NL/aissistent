@@ -36,6 +36,7 @@ Your own AI assistant, on your own server. You hand it something, it works on it
 **It keeps an eye on things**
 
 - **Reminders and scheduled tasks.** "Every weekday at 8, tell me what is on in town", "the first Monday of the month", or "in ten minutes". Results come as a notification and stay on screen in the app until you have seen them, with a button to hear them again later. When the AI provider is down at that moment, you get the reminder in the words in which you planned it. In a household, a reminder can be for one person, and then only their devices hear it. Another program, such as home automation, can start a task too.
+- **Spoken updates.** Every morning a notification, and with one tap a voice tells you how your day looks, in the language you chose. [How that works](#spoken-updates).
 - **Goals.** It keeps track of things that take longer than one conversation: the next step, the deadline and what you are waiting for.
 - **Dashboards.** Pages that the assistant makes for you and keeps up to date by itself, such as your day or a financial update, with figures, charts and a summary it can [read aloud](#dashboards).
 - **Check-ins.** If you turn them on, it looks by itself for something useful a few times a day, and stays quiet when there is nothing.
@@ -268,6 +269,14 @@ Ask for one, such as "Make me a dashboard with the weather, my appointments and 
 
 An update is a run of your model, so it costs the same as a question that has to be looked up, and it counts for the daily limit. The model gets the figures from the web, your calendar and what you connected, and is told to leave out what it cannot find. When an update fails, the page keeps what it showed and says so.
 
+## Spoken updates
+
+A spoken update is a task that is read to you. Under Tasks, tap "Daily spoken update", or ask for it: "Every morning at 7:30, give me a spoken update in Dutch with the weather, my appointments and the news". You choose the language with each update. Any other task can be read aloud too, with the switch "Read it aloud to me".
+
+When it is ready you get a notification. In a browser that has a button "Listen", which starts the voice where the browser allows sound without a tap in the app itself. Otherwise, and in the Android and iPhone apps, the notification opens the page of the update with one large button to start it. The text is there too, and you can ask something about it.
+
+You choose the default voice under Settings, Voice, where you can also hear it. With an OpenAI key the update is read by `gpt-realtime-2.1-mini`, OpenAI's replacement for its older speech models, and otherwise by the realtime service of [live talking](#talk-to-it). The sound is made before you get the notification, so it is paid for each update, whether you listen or not. `READ_MODEL` in `.env` picks another realtime model, and `READ_MODEL=off` leaves the reading to the voice of your device. That voice also takes over when there is no such service or when it fails, except in the Android app, which cannot use it. There you can then only read the text.
+
 ## Record meetings
 
 Under Tasks, Meetings, tap "Record a meeting" and put your phone on the table. The sound goes to your server every few seconds, so when the phone stops you lose seconds and not the meeting. Without a connection it waits on the phone until there is one. You can pause, and use the rest of the app while it records. Afterwards you get a conversation with the notes and the transcript, about which you can ask anything, and a notification. In a browser the app has to stay on the screen. In the [Android and iPhone apps](docs/apps.md) you can lock the phone or open another app.
@@ -367,6 +376,7 @@ This is enough for most people. There are also [real apps for Android and iPhone
 - Descriptions of pictures go to the provider in `IMAGE_MODEL`.
 - Recordings you have written out go to the provider in `AUDIO_MODEL`, or else to OpenAI or OpenRouter, whichever key you set. So does the sound of a meeting you record. Its transcript goes to the model you chat with, for the notes, and then to the places in its routine.
 - During live talking, the sound of your microphone goes to the voice service all the time, together with your memories, goals, instructions and the recent part of the conversation. Turn the microphone off in the talk screen to send silence.
+- The text of a spoken update goes to the same voice service as live talking, to make the sound. With `READ_MODEL=off` it does not.
 - Dictated speech goes to OpenAI if you set its key, or to the server in `SPEECH_BASE_URL`. Answers are read aloud with the voices of your phone or computer; some of those work through the internet.
 - With single sign-on, the service you chose sees who signs in and when.
 - Websites the browser opens see your server's address, like any visitor's.
@@ -388,7 +398,7 @@ An assistant that reads web pages can come across text that tries to give it ord
 - The assistant cannot fill in fields that a site marks as password, code or card details. What you type there, and anything that looks like a card number, is taken out of what it reads.
 - The browser runs in its own container. Its only way out is a proxy that refuses addresses in your own network.
 - Helpers and check-ins cannot do anything that needs approval.
-- Tasks, check-ins and helpers together stop at $5 a day, until you change that under Settings, Usage. For models without a known price, such as your own, the limit is 5 million tokens. A picture without a known price counts as 10 cents. Dictation, and what the voice service charges for live talking, are not in the amounts; the usage page shows how long you talked.
+- Tasks, check-ins and helpers together stop at $5 a day, until you change that under Settings, Usage. For models without a known price, such as your own, the limit is 5 million tokens. A picture without a known price counts as 10 cents, and so does a minute of a spoken update. Dictation, and what the voice service charges for live talking, are not in the amounts; the usage page shows how long you talked.
 - Every account has a database and a folder of its own. A program that the assistant runs only sees the files of the person it works for. On a kernel from 2022 or later (5.19), the kernel itself keeps it inside that folder and the places for passing files, which are emptied after it; on an older one only the secret names of the folders do. Programs run one at a time, and whoever waited longest since their last one goes first. Everyone does share the memory, the processor and the disk. Nobody has a limit for files of their own: programs stop when less than 500 MB is left, for everyone. So for groups that must not trust each other at all, use a server for each.
 - The app keeps the last 30 conversations you opened on your device, so you can read them without a connection. Signing out removes them.
 - To show usage in money, the server fetches the public price list of OpenRouter once a day. Nothing about you goes along. Set `PRICES_URL=off` to leave it out.
@@ -547,7 +557,7 @@ This is a young project, so keep backups. Every change is tested automatically, 
 | | |
 |---|---|
 | Used in practice | Chatting, web search, the browser and running code with OpenAI, and live talking with OpenAI on an Android phone |
-| Little or no real use yet | Anthropic and OpenRouter, writing out recordings and meetings, dashboards, single sign-on, Google services, iPhones, the Android and Apple apps |
+| Little or no real use yet | Anthropic and OpenRouter, writing out recordings and meetings, dashboards, spoken updates, single sign-on, Google services, iPhones, the Android and Apple apps |
 
 Reports of what works and what does not are welcome.
 

@@ -11,15 +11,17 @@ import { keepConversation } from './deleted.ts';
 import { publish } from './events.ts';
 import { learn } from './learn.ts';
 import { giveTitle } from './titles.ts';
-import { checkinMessage, dashboardMessage, helperMessage, isNothing, systemPrompt, taskMessage } from './prompt.ts';
+import { checkinMessage, dashboardMessage, helperMessage, isNothing, spokenMessage, systemPrompt, taskMessage } from './prompt.ts';
 import { classify, ProviderError } from './providers/errors.ts';
 import { backupModel, defaultModel, mayUse, modelLimits, resolveModel, usable } from './providers/index.ts';
 import { distinctCalls } from './providers/shared.ts';
 import { gaveAddress } from './recall.ts';
-import { say, translated } from './languages.ts';
+import { languageName, say, translated } from './languages.ts';
 import { perSpace } from './space.ts';
 import { taskOf } from './tasks.ts';
-import { notify } from './push.ts';
+import { canRead } from './live/reader.ts';
+import { soundOf } from './updates.ts';
+import { hurry, notify } from './push.ts';
 import { endsTurn, policyFor, runTool, toolSpecs, validateArgs, type Job } from './tools.ts';
 import type { AssistantMessage, FileRef, Message, RunSource, RunStatus, ToolCall, ToolMessage, Turn, TurnRequest, UserMessage } from './types.ts';
 import { day, overBackgroundLimit, monthlyStop, recordUsage } from './usage.ts';
@@ -605,8 +607,17 @@ function finish(run: RunRow, text: string) {
     return stayDown(run);
   }
   markUnread(run.conversation_id);
-  notify(() => ({ kind: 'answer', title: (run.source === 'task' && taskOf(run.conversation_id)?.title) || getConversation(run.conversation_id)!.title, body: text, conversationId: run.conversation_id, ...dashboardOf(run) }), personOfRun(run));
+  const task = run.source === 'task' ? taskOf(run.conversation_id) : undefined;
+  if (task?.spoken) {
+    // The sound is made before the user hears of it, so it starts at once. The notification does not depend on it.
+    notify(() => ({ kind: 'answer', title: task.title, body: say('Your update is ready to listen to.'), conversationId: run.conversation_id, listenId: task.id, listen: say('Listen') }), task.person, canRead ? HOLD : 0);
+    void soundOf(task, true).catch(() => {}).finally(() => hurry(run.conversation_id));
+    return;
+  }
+  notify(() => ({ kind: 'answer', title: task?.title || getConversation(run.conversation_id)!.title, body: text, conversationId: run.conversation_id, ...dashboardOf(run) }), personOfRun(run));
 }
+/** A notification waits this long at most for the sound of a spoken update. */
+const HOLD = 90_000;
 /** Where a notification about this work leads, when it is about a dashboard. */
 const dashboardOf = (run: RunRow) => { const task = run.source === 'task' ? taskOf(run.conversation_id) : undefined; return task && task.board !== null ? { dashboardId: task.id } : {}; };
 
@@ -687,7 +698,7 @@ export async function runTask(task: TaskRow, note = ''): Promise<boolean> {
     return true;
   }
   try {
-    startRun(conversation.id, { text: task.board !== null ? dashboardMessage(task.title, task.instructions, note, !!task.quiet) : taskMessage(task.title, task.instructions, note, !own, !task.run_at || !!task.quiet), source: 'task' });
+    startRun(conversation.id, { text: task.board !== null ? dashboardMessage(task.title, task.instructions, note, !!task.quiet) : task.spoken ? spokenMessage(task.title, task.instructions, languageName(task.spoken)!, note, !!task.quiet) : taskMessage(task.title, task.instructions, note, !own, !task.run_at || !!task.quiet), source: 'task' });
   } catch (error) {
     console.error(`Task "${task.title}" did not start:`, (error as Error).message);
     tellAbout(task, () => ({ title: say('Task did not start: {title}', { title: task.title }), body: [task.run_at && task.instructions, translated((error as Error).message)].filter(Boolean).join('\n\n') }));
@@ -713,7 +724,7 @@ export function reminderOf(conversation: ConversationRow) {
   const task = taskOf(conversation.id);
   if (task && task.board !== null) return null; // it has a page of its own
   const text = last?.role === 'assistant' && last.text && !isNothing(last.text) ? last.text : run.told ? task?.instructions : '';
-  return text ? { taskId: task?.id ?? null, title: task?.title ?? conversation.title, text: text.slice(0, 400), person: task?.person ?? '' } : null;
+  return text ? { taskId: task?.id ?? null, title: task?.title ?? conversation.title, text: text.slice(0, 400), person: task?.person ?? '', spoken: !!task?.spoken } : null;
 }
 
 export const pendingRuns = (conversationId: string) =>

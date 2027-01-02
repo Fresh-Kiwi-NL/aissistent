@@ -17,7 +17,7 @@ const keys = inSpace(primary, () => {
 });
 export const pushPublicKey = keys.publicKey;
 
-type Payload = { title: string; body: string; conversationId: string; kind: 'answer' | 'approval' | 'notice'; /** Only when one approval is waiting, so an app can offer the buttons. */ approvalId?: string; /** The dashboard that this is about, to open that instead. */ dashboardId?: string };
+type Payload = { title: string; body: string; conversationId: string; kind: 'answer' | 'approval' | 'notice'; /** Only when one approval is waiting, so an app can offer the buttons. */ approvalId?: string; /** The dashboard that this is about, to open that instead. */ dashboardId?: string; /** The task whose update can be heard, and the words for the button that starts it. */ listenId?: string; listen?: string };
 type Row = { endpoint: string; body: string; kind: 'web' | 'fcm'; session_id: string | null };
 /** The name of a push service comes from the device, and could lead into the network of the server. */
 const toPublic = new Agent({ lookup: publicLookup });
@@ -54,14 +54,14 @@ async function fcmAccess({ client_email, private_key, token_uri }: ServiceAccoun
   return access_token;
 }
 
-async function sendFcm(row: Row, { title, body, conversationId, kind, approvalId, dashboardId }: Payload) {
+async function sendFcm(row: Row, { title, body, conversationId, kind, approvalId, dashboardId, listenId }: Payload) {
   if (!account) throw new Error('FCM_SERVICE_ACCOUNT is not set.');
   const tag = conversationId || 'notice';
   const response = await fetch(`${config.fcmUrl}/v1/projects/${account.project_id}/messages:send`, {
     method: 'POST', signal: AbortSignal.timeout(15_000),
     headers: { authorization: `Bearer ${await fcmAccess(account)}`, 'content-type': 'application/json' },
     body: JSON.stringify({ message: {
-      fid: row.body, notification: { title, body }, data: { conversationId, kind, ...(approvalId ? { approvalId } : {}), ...(dashboardId ? { dashboardId } : {}) },
+      fid: row.body, notification: { title, body }, data: { conversationId, kind, ...(approvalId ? { approvalId } : {}), ...(dashboardId ? { dashboardId } : {}), ...(listenId ? { listenId } : {}) },
       android: { priority: 'high', collapse_key: tag, notification: { tag } },
       apns: { headers: { 'apns-collapse-id': tag }, payload: { aps: { sound: 'default', 'thread-id': tag } } },
     } }),
@@ -102,7 +102,7 @@ const DAY = 86_400_000;
  * Tells every device in its own language, or only those of one person. While someone uses the app on one of them, the others wait a few seconds, and that device
  * itself waits until it is not used any more. Nobody is told what they have already seen.
  */
-export function notify(make: () => Payload, person = '') {
+export function notify(make: () => Payload, person = '', /** Waits this long for something else to be ready, or until hurry() is called. */ holdMs = 0) {
   const at = Date.now();
   const busy = [...watchingDevices()].some((d) => inUseUntil(d) > at);
   for (const { endpoint, session_id, language } of all<Row & { language: string | null }>('SELECT p.*, s.language FROM push_subscriptions p LEFT JOIN sessions s ON s.id = p.session_id')) {
@@ -110,8 +110,15 @@ export function notify(make: () => Payload, person = '') {
     if (person && session_id && !isFor(person, session_id)) continue;
     const message = inLanguage(language, make);
     const body = JSON.stringify({ ...message, body: message.body.slice(0, 300) });
-    exec('INSERT INTO unsent_notifications (endpoint, message, next_at, created_at) VALUES (?, ?, ?, ?)', endpoint, body, at + (busy ? config.notifyDelayMs : 0), at);
+    exec('INSERT INTO unsent_notifications (endpoint, message, next_at, created_at) VALUES (?, ?, ?, ?)', endpoint, body, at + Math.max(holdMs, busy ? config.notifyDelayMs : 0), at);
   }
+  void deliver();
+}
+
+/** What a notification about this conversation waited for is ready. */
+export function hurry(conversationId: string) {
+  const at = Date.now(), busy = [...watchingDevices()].some((d) => inUseUntil(d) > at);
+  exec(`UPDATE unsent_notifications SET next_at = min(next_at, ?) WHERE tries = 0 AND json_extract(message, '$.conversationId') = ?`, at + (busy ? config.notifyDelayMs : 0), conversationId);
   void deliver();
 }
 

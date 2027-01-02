@@ -24,8 +24,8 @@ const ready = (async () => {
     else if (wanted.get() && signedIn()) void announce(installationId).catch(() => {});
   });
   await messaging.addListener('notificationActionPerformed', ({ notification }) => {
-    const { conversationId, dashboardId } = (notification.data ?? {}) as { conversationId?: string; dashboardId?: string };
-    location.hash = dashboardId ? `/dashboards/${dashboardId}` : conversationId ? `/c/${conversationId}` : '/tasks';
+    const { conversationId, dashboardId, listenId } = (notification.data ?? {}) as { conversationId?: string; dashboardId?: string; listenId?: string };
+    location.hash = listenId ? `/listen/${listenId}` : dashboardId ? `/dashboards/${dashboardId}` : conversationId ? `/c/${conversationId}` : '/tasks';
   });
   if (isAndroid) await messaging.createChannel({ id: 'messages', name: t('Messages'), importance: 4 satisfies Importance.High as Importance });
 })();

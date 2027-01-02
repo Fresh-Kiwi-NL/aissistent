@@ -44,15 +44,16 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  const { title, body, conversationId, dashboardId } = event.data.json();
+  const { title, body, conversationId, dashboardId, listenId, listen } = event.data.json();
   event.waitUntil(self.registration.showNotification(title, {
-    body, icon: '/icon-192.png', tag: conversationId || 'notice', renotify: true, data: { url: dashboardId ? `/#/dashboards/${dashboardId}` : conversationId ? `/#/c/${conversationId}` : '/#/tasks' },
+    body, icon: '/icon-192.png', tag: conversationId || 'notice', renotify: true, ...(listenId ? { actions: [{ action: 'listen', title: listen }] } : {}), data: { url: listenId ? `/#/listen/${listenId}` : dashboardId ? `/#/dashboards/${dashboardId}` : conversationId ? `/#/c/${conversationId}` : '/#/tasks' },
   }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { url } = event.notification.data;
+  // The button starts the voice. The notification itself opens the page with the same button on it.
+  const url = event.notification.data.url + (event.action === 'listen' ? '/play' : '');
   event.waitUntil((async () => {
     const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (!open) return self.clients.openWindow(url);

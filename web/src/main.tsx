@@ -24,6 +24,7 @@ import { sectionTitle, SettingsView } from './views/SettingsView';
 import { Connected, SignedIn, SignIn, Welcome } from './views/SignIn';
 import { Meetings, RecorderBar } from './views/Meetings';
 import { DashboardPage, Dashboards } from './views/Dashboards';
+import { Listen } from './views/Listen';
 import { Tasks } from './views/Tasks';
 import type { Language } from '../../languages/translate.mts';
 import { firstLanguage, setLanguage, t, useLanguage } from './i18n';
@@ -77,7 +78,7 @@ function Main() {
   const [chatId, messageId] = route.startsWith('c/') ? route.slice(2).split('/') : [];
   const links = (
     <nav aria-label={t('Main')}>{nav().map(([path, label, icon]) => (
-      <a key={path} href={`#/${path}`} aria-current={route.split('/')[0] === path ? 'page' : undefined}><Icon name={icon} /><span>{label}</span>{!path && fresh > 0 && <span className={`count ${waits ? 'waits' : ''}`}><span aria-hidden="true">{fresh}</span><span className="unseen">{t('New: {number}', { number: fresh })}</span></span>}</a>
+      <a key={path} href={`#/${path}`} aria-current={route.split('/')[0].replace('listen', 'tasks') === path ? 'page' : undefined}><Icon name={icon} /><span>{label}</span>{!path && fresh > 0 && <span className={`count ${waits ? 'waits' : ''}`}><span aria-hidden="true">{fresh}</span><span className="unseen">{t('New: {number}', { number: fresh })}</span></span>}</a>
     ))}</nav>
   );
   const waiting = useSyncExternalStore(onWaiting, () => waitingElsewhere(chatId ?? (route === '' ? 'new' : '')));
@@ -110,6 +111,7 @@ function Main() {
       {chatId ? <Chat key={chatId} id={chatId} find={Number(messageId) || undefined} title={conversations.find((c) => c.id === chatId)?.title} />
         : route === 'tasks' ? <Tasks zone={data.timezone} recorder={data.recorder} />
         : route === 'tasks/meetings' ? <Meetings recorder={data.recorder} />
+        : route.startsWith('listen/') ? <Listen key={route.split('/')[1]} id={route.split('/')[1]} start={route.endsWith('/play')} />
         : route === 'dashboards' ? <Dashboards zone={data.timezone} />
         : route.startsWith('dashboards/') ? <DashboardPage key={route} id={route.slice(11)} zone={data.timezone} />
         : route === 'memory' ? <Memories people={data.people} />

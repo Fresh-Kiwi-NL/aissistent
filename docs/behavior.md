@@ -33,6 +33,7 @@ The goal is an assistant that does what Meta's Muse, OpenAI's dots and Grok do. 
 | Making pictures | Grok | `images.ts`, `create_image` tool |
 | Writing out recordings | Our own choice | `audio.ts`, `transcribe_audio` tool |
 | Dashboards that are kept up to date and read aloud | Our own choice | `dashboards.ts`, `prompt.ts` (`dashboardMessage`), `Dashboards.tsx`, `aloud.tsx` |
+| Spoken updates, with a button in the notification | Our own choice | `updates.ts`, `live/reader.ts`, `prompt.ts` (`spokenMessage`), `Listen.tsx` |
 | Recording meetings, and passing on the result | Our own choice | `meetings.ts`, `recorder.ts`, `Meetings.tsx` |
 | Background, skills and routines set up once for a whole organization | Our own choice | `shared.ts`, `Shared.tsx` |
 | Reacting to something outside | Our own choice | Tasks with an address, `fireHook` in `tasks.ts` |

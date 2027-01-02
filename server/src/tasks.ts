@@ -8,6 +8,7 @@ import { fill } from '../../languages/translate.mts';
 import { keepTask } from './deleted.ts';
 import { publish } from './events.ts';
 import { say, shownLanguage } from './languages.ts';
+import { isLanguage } from '../../languages/translate.mts';
 import { dropSharedTask, forEveryone, keepSharedTask, sharedTasks, turnOf, type SharedTask } from './shared.ts';
 
 const jobs = new Map<string, Cron>();
@@ -88,6 +89,13 @@ export function findTask(ref: string) {
   return found[0];
 }
 
+/** The language in which a task is read aloud. Empty turns that off. */
+function readSpoken(value: string | undefined, before: string | null = null) {
+  if (value === undefined) return before;
+  if (value && !isLanguage(value)) throw new Error('"spoken" has to be one of the languages of the app, such as "en", or empty.');
+  return value || null;
+}
+
 type When = { cron?: string; at?: string; on_event?: boolean; /** Only for a dashboard: when the user asks. */ manual?: boolean };
 /** Checks when a task has to run. Returns the columns that say so. */
 function readWhen({ cron, at, on_event, manual }: When): Pick<TaskRow, 'cron' | 'run_at' | 'hook'> {
@@ -165,26 +173,26 @@ export function deleteShared(id: string) {
 }
 
 /** "own" says that the user wrote it, or gave every address in it. What happens once is said in the conversation where it was asked. */
-export function createTask(input: { title: string; instructions: string; quiet?: boolean; person?: string; board?: boolean } & When, own = false, from: string | null = null) {
+export function createTask(input: { title: string; instructions: string; quiet?: boolean; person?: string; board?: boolean; spoken?: string } & When, own = false, from: string | null = null) {
   if (input.manual && !input.board) throw new Error('Give one of "cron", "at" or "on_event".');
   const { cron, run_at, hook } = readWhen(input);
   const id = randomUUID();
-  exec('INSERT INTO tasks (id, title, instructions, cron, run_at, hook, own, quiet, person, conversation_id, created_at, board) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, input.title, input.instructions, cron, run_at, hook, own ? 1 : 0, input.quiet ? 1 : 0, input.person ?? '', run_at ? from : null, now(), input.board ? '{}' : null);
+  exec('INSERT INTO tasks (id, title, instructions, cron, run_at, hook, own, quiet, person, conversation_id, created_at, board, spoken) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, input.title, input.instructions, cron, run_at, hook, own ? 1 : 0, input.quiet ? 1 : 0, input.person ?? '', run_at ? from : null, now(), input.board ? '{}' : null, input.board ? null : readSpoken(input.spoken));
   const task = getTask(id)!;
   start(task);
   publish({ type: 'tasks' });
   return publicTask(task);
 }
 
-export function updateTask(id: string, changes: { title?: string; instructions?: string; quiet?: boolean; person?: string } & When, own = false, /** The conversation where it was asked. */ from?: string) {
+export function updateTask(id: string, changes: { title?: string; instructions?: string; quiet?: boolean; person?: string; spoken?: string } & When, own = false, /** The conversation where it was asked. */ from?: string) {
   const task = getTask(id);
   if (!task) throw new Error('There is no task with that id.');
   changeable(task);
   if (task.board !== null && changes.at) throw new Error('A dashboard is updated on a repeating schedule, not at one moment.');
   const moved = changes.cron || changes.at || (changes.manual && task.board !== null) || (changes.on_event && !task.hook);
   const { cron, run_at, hook } = moved ? readWhen(changes) : task;
-  exec('UPDATE tasks SET title = ?, instructions = ?, cron = ?, run_at = ?, hook = ?, enabled = ?, active_since = ?, own = ?, quiet = ?, person = ? WHERE id = ?',
-    changes.title || task.title, changes.instructions || task.instructions, cron, run_at, hook, moved ? 1 : task.enabled, moved ? now() : task.active_since, changes.instructions ? (own ? 1 : 0) : task.own, +(changes.quiet ?? !!task.quiet), changes.person ?? task.person, id);
+  exec('UPDATE tasks SET title = ?, instructions = ?, cron = ?, run_at = ?, hook = ?, enabled = ?, active_since = ?, own = ?, quiet = ?, person = ?, spoken = ? WHERE id = ?',
+    changes.title || task.title, changes.instructions || task.instructions, cron, run_at, hook, moved ? 1 : task.enabled, moved ? now() : task.active_since, changes.instructions ? (own ? 1 : 0) : task.own, +(changes.quiet ?? !!task.quiet), changes.person ?? task.person, task.board !== null ? null : readSpoken(changes.spoken, task.spoken), id);
   start(getTask(id)!);
   publish({ type: 'tasks' });
   // The page has to show what is asked now. In its own conversation the assistant does that itself.
@@ -202,7 +210,7 @@ export function remindLater(id: string, at: string) {
   const { run_at } = readWhen({ at });
   exec('DELETE FROM tasks WHERE conversation_id = ? AND run_at IS NOT NULL AND enabled = 0', task.conversation_id);
   const extra = randomUUID();
-  exec('INSERT INTO tasks (id, title, instructions, run_at, own, person, conversation_id, last_run_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', extra, task.title, task.instructions, run_at, task.own, task.person, task.conversation_id, task.last_run_at ?? now(), now());
+  exec('INSERT INTO tasks (id, title, instructions, run_at, own, person, conversation_id, last_run_at, created_at, spoken) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', extra, task.title, task.instructions, run_at, task.own, task.person, task.conversation_id, task.last_run_at ?? now(), now(), task.spoken);
   start(getTask(extra)!);
   publish({ type: 'tasks' });
   return publicTask(getTask(extra)!);
@@ -255,14 +263,14 @@ export function resumeTask(id: string) {
 const failed = (t: TaskRow) => !!t.last_run_at && !!t.conversation_id
   && (get<{ status: string }>(`SELECT status FROM runs WHERE conversation_id = ? AND source = 'task' ORDER BY created_at DESC, rowid DESC LIMIT 1`, t.conversation_id)?.status ?? 'error') === 'error';
 export const publicTask = (t: TaskRow) => ({
-  id: t.id, title: t.title, person: t.person, instructions: t.instructions, quiet: !!t.quiet, dashboard: t.board !== null, schedule: schedule(t), recurring: !t.run_at, hook: t.hook ? `/api/v1/hooks/${t.hook}` : null, enabled: !!t.enabled, shared: !!t.shared,
+  id: t.id, title: t.title, person: t.person, instructions: t.instructions, quiet: !!t.quiet, dashboard: t.board !== null, spoken: t.spoken ?? '', schedule: schedule(t), recurring: !t.run_at, hook: t.hook ? `/api/v1/hooks/${t.hook}` : null, enabled: !!t.enabled, shared: !!t.shared,
   lastRunAt: t.last_run_at, failed: failed(t), conversationId: t.conversation_id, nextRunAt: jobs.get(t.id)?.nextRun()?.toISOString() ?? null,
 });
 
 /** A task for the model, with the times as the user knows them. It makes mistakes when it has to work them out from another time zone. */
-export function describeTask({ id, title, person, instructions, schedule, recurring, hook, enabled, shared, nextRunAt, dashboard }: ReturnType<typeof publicTask>) {
+export function describeTask({ id, title, person, instructions, schedule, recurring, hook, enabled, shared, nextRunAt, dashboard, spoken }: ReturnType<typeof publicTask>) {
   const next = nextRunAt && new Date(nextRunAt).toLocaleString('en-GB', { timeZone: config.timezone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return { id: id.slice(0, SHORT), title, ...(dashboard ? { dashboard: `#/dashboards/${id.slice(0, SHORT)}` } : {}), when: hook ? 'When another program calls its address' : recurring && !schedule ? 'When the user asks' : recurring ? describePattern(schedule, fill, 'en-GB') : next ? 'Once' : 'Once, over', ...(next && enabled ? { next } : {}), ...(enabled ? {} : { off: true }), ...(person ? { for: person } : {}), ...(shared ? { from: 'the organization, so it can only be paused, on the Tasks page' } : {}), instructions };
+  return { id: id.slice(0, SHORT), title, ...(dashboard ? { dashboard: `#/dashboards/${id.slice(0, SHORT)}` } : {}), when: hook ? 'When another program calls its address' : recurring && !schedule ? 'When the user asks' : recurring ? describePattern(schedule, fill, 'en-GB') : next ? 'Once' : 'Once, over', ...(spoken ? { spoken, listen: `#/listen/${id.slice(0, SHORT)}` } : {}), ...(next && enabled ? { next } : {}), ...(enabled ? {} : { off: true }), ...(person ? { for: person } : {}), ...(shared ? { from: 'the organization, so it can only be paused, on the Tasks page' } : {}), instructions };
 }
 
 export const listTasks = () => all<TaskRow>('SELECT * FROM tasks ORDER BY enabled DESC, created_at DESC').map(publicTask);

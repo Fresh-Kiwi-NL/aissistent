@@ -5,7 +5,7 @@ import { kv } from '../db.ts';
 export type LiveTarget = { protocol: 'gpt-live' | 'realtime'; flavor: 'openai' | 'openrouter' | 'xai' | 'other'; label: string; url: string; key: string; model: string };
 
 const LIVE_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'beacon', 'bossa', 'cinder', 'coral', 'delta', 'echo', 'gleam', 'meridian', 'quartz', 'ripple', 'sage', 'shida', 'shimmer', 'stone', 'tempo', 'verse', 'vesper', 'willow'];
-const REALTIME_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'];
+export const REALTIME_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'];
 
 function findTarget(): LiveTarget | null {
   const env = process.env;

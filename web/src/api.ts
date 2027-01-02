@@ -52,7 +52,7 @@ export class ApiError extends Error {
 
 /** What was on screen before can be read without a connection too. It stays on this device until the user signs out. */
 const KEPT = 'kept';
-const READABLE = /^\/(settings|tasks|dashboards|goals|memories|files|approvals|meetings|meeting-routines|organization\/pages|conversations(\/[\w-]+)?)(\?limit=\d+)?$/;
+const READABLE = /^\/(settings|tasks|tasks\/[\w-]+\/update|dashboards|goals|memories|files|approvals|meetings|meeting-routines|organization\/pages|conversations(\/[\w-]+)?)(\?limit=\d+)?$/;
 const keyOf = (path: string) => `/kept${path.split('?')[0]}`;
 async function keep(path: string, data: unknown) {
   if (!('caches' in window) || !token) return;
@@ -176,7 +176,7 @@ export function saveBlob(blob: Blob, name: string) {
 
 export type FileRef = { path: string; name: string; mime: string; size: number };
 export type RunStatus = 'running' | 'waiting' | 'done' | 'error' | 'stopped';
-export type Conversation = { id: string; title: string; model: string; updatedAt: string; unread: boolean; status: RunStatus | 'idle'; /** What a scheduled task had to say, while the user has not seen it. */ reminder: { taskId: string | null; title: string; text: string; person: string } | null };
+export type Conversation = { id: string; title: string; model: string; updatedAt: string; unread: boolean; status: RunStatus | 'idle'; /** What a scheduled task had to say, while the user has not seen it. */ reminder: { taskId: string | null; title: string; text: string; person: string; /** It is meant to be heard. */ spoken: boolean } | null };
 export type Decision = { approved: boolean; question: string };
 export type ToolCall = { id: string; name: string; args: Record<string, unknown> };
 export type Message = { id: number; createdAt: string; runId: string } & (
@@ -196,7 +196,7 @@ export type ConversationDetail = Conversation & {
 export type Approval = { id: string; conversationId: string; title: string; tool: string; question: string; details: { name: string; text: string }[]; args: Record<string, unknown>; canAlways: boolean };
 export type Deleted = { id: number; kind: 'conversation' | 'memory' | 'goal' | 'task' | 'dashboard'; /** The id it had. A task can also be here as it was before a change. */ ref: string; label: string; deletedAt: string };
 export type Task = {
-  id: string; title: string; /** Who it is for. Empty for everyone. */ person: string; instructions: string; /** Only a message when there is something to know. */ quiet: boolean; /** It keeps a page up to date. */ dashboard: boolean; /** Empty when it only runs when the user asks. */ schedule: string; recurring: boolean; enabled: boolean;
+  id: string; title: string; /** Who it is for. Empty for everyone. */ person: string; instructions: string; /** Only a message when there is something to know. */ quiet: boolean; /** It keeps a page up to date. */ dashboard: boolean; /** The language in which the result is read aloud, or empty. */ spoken: Language | ''; /** Empty when it only runs when the user asks. */ schedule: string; recurring: boolean; enabled: boolean;
   lastRunAt: string | null; nextRunAt: string | null; failed: boolean; conversationId: string | null; hook: string | null; /** It comes from the organization. */ shared: boolean;
 };
 export type Block = { title?: string } & (
@@ -204,6 +204,11 @@ export type Block = { title?: string } & (
   | { type: 'chart'; kind: 'line' | 'bar'; unit?: string; labels: string[]; series: { name: string; values: (number | null)[] }[] }
   | { type: 'table'; columns: string[]; rows: string[][] }
   | { type: 'text'; text: string });
+/** What a task that is read aloud had to say the last time. */
+export type SpokenUpdate = {
+  id: string; title: string; language: Language; state: 'making' | 'waiting' | 'failed' | 'ready'; error: string | null; conversationId: string | null; messageId: number | null; at: string | null; text: string;
+  voice: string; /** The server can make the sound. Otherwise the device reads the text. */ sound: boolean;
+};
 /** A task that keeps a page up to date. */
 export type Dashboard = Task & {
   state: 'updating' | 'waiting' | 'failed' | 'ready'; error: string | null; updatedAt: string | null;
@@ -241,6 +246,8 @@ export type Settings = {
   pushPublicKey: string; /** The server can reach the Android and Apple apps. */ nativePush: boolean; backgroundLimit: number; backgroundBudget: number; version: string; webSearch: boolean; sandbox: boolean; browser: boolean; speech: boolean; /** Meetings can be recorded and written out. */ recorder: boolean; services: Record<string, string>;
   /** Set when the server has a voice service that listens and talks at the same time. */
   live: { provider: string; model: string; voice: string; voices: string[] } | null;
+  /** Set when the server can read spoken updates aloud. */
+  reading: { provider: string; model: string; voice: string; voices: string[] } | null;
 };
 export type Usage = { backgroundLimit: number; backgroundToday: number; backgroundBudget: number; backgroundSpent: number; priced: boolean; days: { day: string; model: string; source: string; input: number; output: number; cost: number; estimate: number | null; pictures: number; seconds: number }[] };
 export type Device = { id: string; name: string; person: string; current: boolean; createdAt: string; lastSeenAt: string; push: string | null };

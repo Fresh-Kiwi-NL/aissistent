@@ -5,7 +5,8 @@ import { go, useAction, useCopy, useResource } from '../hooks';
 import { RecentlyDeleted } from '../RecentlyDeleted';
 import { Failed, Icon, Loading, Menu, Notice, Sheet, Title, useCan } from '../ui';
 import { deleteSoon, useGone } from '../undo';
-import { locale, sayPlan, t, type Key } from '../i18n';
+import { locale, sayPlan, t, useLanguage, type Key } from '../i18n';
+import { LANGUAGES, type Language } from '../../../languages/translate.mts';
 import { dayName, describePattern, readPattern } from '../../../languages/schedule.mts';
 
 export function describe(task: Pick<Task, 'recurring' | 'schedule'> & { hook?: string | null }) {
@@ -99,11 +100,11 @@ function Goals() {
 }
 
 type Kind = 'hour' | 'manual' | 'day' | 'weekdays' | 'week' | 'month' | 'year' | 'once' | 'event' | 'other';
-export type Form = { /** It keeps a page up to date. */ board?: boolean; quiet?: boolean; person?: string; id?: string; title: string; instructions: string; kind: Kind; time: string; days: number[]; /** The date or the weekday in a month, such as "d1", "dL" or "1#1". */ inMonth: string; date: string; at: string; cron: string; /** Of a routine for everyone: on until someone pauses it. */ auto?: boolean };
+export type Form = { /** The language in which the result is read aloud. */ spoken?: Language | ''; /** It keeps a page up to date. */ board?: boolean; quiet?: boolean; person?: string; id?: string; title: string; instructions: string; kind: Kind; time: string; days: number[]; /** The date or the weekday in a month, such as "d1", "dL" or "1#1". */ inMonth: string; date: string; at: string; cron: string; /** Of a routine for everyone: on until someone pauses it. */ auto?: boolean };
 export const EMPTY: Form = { title: '', instructions: '', kind: 'day', time: '08:00', days: [1], inMonth: 'd1', date: '', at: '', cron: '0 8 * * *' };
 
-export function toForm(t: Pick<Task, 'id' | 'title' | 'instructions' | 'schedule' | 'recurring'> & Partial<Pick<Task, 'person' | 'hook' | 'quiet' | 'dashboard'>>): Form {
-  const base = { ...EMPTY, id: t.id, title: t.title, person: t.person, instructions: t.instructions, quiet: t.quiet, board: t.dashboard };
+export function toForm(t: Pick<Task, 'id' | 'title' | 'instructions' | 'schedule' | 'recurring'> & Partial<Pick<Task, 'person' | 'hook' | 'quiet' | 'dashboard' | 'spoken'>>): Form {
+  const base = { ...EMPTY, id: t.id, title: t.title, person: t.person, instructions: t.instructions, quiet: t.quiet, board: t.dashboard, spoken: t.spoken };
   if (t.hook) return { ...base, kind: 'event' };
   if (!t.recurring) {
     const d = new Date(t.schedule);
@@ -144,6 +145,7 @@ const ORDER = { 1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', L: 'Last' } as
 export function TaskForm({ start, zone, onDone, onMade, forEveryone = false }: { start: Form; zone: string; onDone: () => void; /** Gets the id of what is new. */ onMade?: (id: string) => void; /** For everyone in the organization. */ forEveryone?: boolean }) {
   const [form, setForm] = useState(start);
   const [mark] = useState(newMark);
+  const language = useLanguage();
   const { busy, error, run } = useAction();
   const settings = useResource<Settings>('/settings').data;
   const person = form.person ?? settings?.person ?? '';
@@ -153,7 +155,7 @@ export function TaskForm({ start, zone, onDone, onMade, forEveryone = false }: {
     const { title, instructions } = form;
     const moved = !form.id || JSON.stringify(toWhen(form)) !== JSON.stringify(toWhen(start));
     const path = forEveryone ? '/organization/tasks' : '/tasks';
-    const body = { title, instructions, ...(forEveryone ? { auto: form.auto ?? true } : { person }), ...(form.board ? { quiet: !!form.quiet } : {}), ...(moved ? toWhen(form) : {}) };
+    const body = { title, instructions, ...(forEveryone ? { auto: form.auto ?? true } : { person, ...(form.board ? {} : { spoken: form.spoken ?? '' }) }), ...(form.board ? { quiet: !!form.quiet } : {}), ...(moved ? toWhen(form) : {}) };
     const { id } = await (form.id ? api.patch<{ id: string }>(`${path}/${form.id}`, body) : api.post<{ id: string }>(form.board ? '/dashboards' : path, { ...body, clientId: mark }));
     onDone();
     if (!form.id) onMade?.(id);
@@ -176,6 +178,11 @@ export function TaskForm({ start, zone, onDone, onMade, forEveryone = false }: {
         {['day', 'weekdays', 'week', 'month', 'year'].includes(form.kind) && <label>{t('Time')}{zoneNote(zone)}<input required type="time" value={form.time} onChange={(e) => set({ time: e.target.value })} /></label>}
         {form.kind === 'once' && <label>{t('Moment')}<input required type="datetime-local" value={form.at} onChange={(e) => set({ at: e.target.value })} /></label>}
       </div>
+      {!form.board && !forEveryone && <>
+        <label className="check"><input type="checkbox" role="switch" className="switch" checked={!!form.spoken} onChange={(e) => set({ spoken: e.target.checked ? start.spoken || language : '' })} />{t('Read it aloud to me')}</label>
+        {form.spoken && <label>{t('Spoken language')}<select value={form.spoken} onChange={(e) => set({ spoken: e.target.value as Language })}>{Object.entries(LANGUAGES).map(([code, own]) => <option key={code} value={code} lang={code}>{own}</option>)}</select></label>}
+        {form.spoken && <p className="quiet">{t('You get a notification when it is ready, and with one tap I read it to you. My voice is under Settings, Voice.')}</p>}
+      </>}
       {forEveryone && <><p className="quiet">{t('Write it as if one person asks it. “I” and “my” then mean each person.')}</p>
         <label className="check"><input type="checkbox" role="switch" className="switch" checked={form.auto ?? true} onChange={(e) => set({ auto: e.target.checked })} />{t('Turn it on for everyone')}</label>
         <p className="quiet">{t('Everyone can still pause it, under Tasks. When this is off, everyone turns it on there themselves.')}</p></>}
@@ -205,7 +212,7 @@ export function Tasks({ zone, recorder }: { zone: string; recorder: boolean }) {
   const action = useAction();
   const done = () => { setEditing(undefined); void reload(); };
   const gone = useGone();
-  const can = useCan();
+  const can = useCan(), language = useLanguage();
   const organization = useResource<Settings>('/settings').data?.organization.name;
   const planned = (x: Task) => (can('tasks') && x.enabled && x.nextRunAt) || '';
   const tasks = data?.filter((x) => !x.dashboard && !gone(`t/${x.id}`)).sort((a, b) => (planned(a) || '~').localeCompare(planned(b) || '~'));
@@ -222,6 +229,7 @@ export function Tasks({ zone, recorder }: { zone: string; recorder: boolean }) {
       {editing && <TaskForm key={editing.id} start={editing} zone={zone} onDone={done} />}
       {!data && !error && <Loading />}
       {tasks?.length === 0 && can('tasks') && <p className="hint">{t('Things I do on a schedule. You can also just ask: “Every weekday at 8, tell me what the weather means for my bike ride.”')}</p>}
+      {tasks && can('tasks') && !tasks.some((x) => x.spoken) && <button className="card way" onClick={() => setEditing({ ...EMPTY, time: '07:30', spoken: language, title: t('My daily update'), instructions: t('The weather for today, my appointments and tasks, what is due this week, and the three most important news items.') })}><Icon name="sound" /><span><b>{t('Daily spoken update')}</b><small>{t('A notification every morning, and one tap to hear how your day looks')}</small></span><Icon name="plus" /></button>}
       {!!zoneNote(zone) && !!tasks?.some(planned) && <p className="quiet small-print">{t('The times below are in your own time zone.')}</p>}
       {!!tasks?.length && <div className="card timeline">{tasks.map((task, i) => <Fragment key={task.id}>
         {(!i || groupOf(tasks[i - 1]) !== groupOf(task)) && <h3 className="group">{groupOf(task)}</h3>}
@@ -229,20 +237,20 @@ export function Tasks({ zone, recorder }: { zone: string; recorder: boolean }) {
           <div className="card-head">
           {planned(task) && <time className="at">{new Date(planned(task)).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}</time>}
           <Opener title={task.title} more={<><p className="thought" dir="auto">{task.instructions}</p>{!!planned(task) && !!zoneNote(zone) && <small>{new Date(planned(task)).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })} ({t('your time')}) · {rhythmOf(task, zone)}</small>}{task.hook && <div className="row"><Hook path={task.hook} /></div>}</>}>
-            {task.shared && <span className="tag">{organization}</span>}
+            {task.shared && <span className="tag">{organization}</span>}{task.spoken && <span className="tag">{t('Spoken')}: {LANGUAGES[task.spoken]}</span>}
             <span className="quiet">{!planned(task) ? whenOf(can('tasks') ? task : { ...task, enabled: false }, zone) : !zoneNote(zone) ? rhythmOf(task, zone) : `${task.person ? `${t('For {name}', { name: task.person })}. ` : ''}${t(!task.recurring ? 'Once' : OFTEN[toForm(task).kind] ?? 'Repeats')}`}</span>
           </Opener>
           <Menu>
             {can('tasks') && <>{!task.shared && <button className="plain" onClick={() => setEditing(toForm(task))}><Icon name="pen" />{t('Edit')}</button>}
             <button className="plain" disabled={action.busy} onClick={() => action.run(async () => {
               const { conversationId } = await api.post<{ conversationId: string | null }>(`/tasks/${task.id}/run`);
-              if (conversationId) go(`c/${conversationId}`);
+              if (task.spoken) go(`listen/${task.id}`); else if (conversationId) go(`c/${conversationId}`);
             })}><Icon name="play" />{t('Run now')}</button>
             {task.conversationId && !task.lastRunAt && <a className="plain button" href={`#/c/${task.conversationId}`}><Icon name="chat" />{t('Open the conversation')}</a>}
             {(task.recurring || (task.shared && planned(task))) && <button className="plain" disabled={action.busy} onClick={() => action.run(() => api.patch(`/tasks/${task.id}`, { enabled: !task.enabled }))}><Icon name={task.enabled ? 'pause' : 'clock'} />{task.enabled ? t('Pause') : task.shared ? t('Turn on') : t('Resume')}</button>}</>}
             {!task.shared && <button className="plain" disabled={action.busy} onClick={() => deleteSoon(`t/${task.id}`, t('Task deleted.'), () => api.delete(`/tasks/${task.id}`))}><Icon name="trash" />{t('Delete')}</button>}
           </Menu></div>
-          {task.conversationId && task.lastRunAt && <a className="result" href={`#/c/${task.conversationId}`}><Icon name="chat" />{t('Results')}<Icon name="next" /></a>}
+          {task.spoken && task.lastRunAt ? <a className="result" href={`#/listen/${task.id}`}><Icon name="sound" />{t('Listen')}<Icon name="next" /></a> : task.conversationId && task.lastRunAt && <a className="result" href={`#/c/${task.conversationId}`}><Icon name="chat" />{t('Results')}<Icon name="next" /></a>}
         </article>
       </Fragment>)}</div>}
       {data && <RecentlyDeleted kind="task" except={data.map((x) => x.id)} />}
