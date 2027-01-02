@@ -60,11 +60,17 @@ test('a daily spoken update is set up, comes with a button to listen, and is rea
 
     await page.goto(`${home}#/listen/${task.id}`);
     await page.getByText('There is nothing to hear yet.').waitFor();
+    // On a slow connection it takes a while before the server knows that the update was seen.
+    await page.route('**/api/v1/conversations/*', async (route) => { if (route.request().method() === 'PATCH') await new Promise((r) => setTimeout(r, 700)); await route.continue(); });
+    // Counts every moment that the bar for a reminder is there, however short.
+    await page.evaluate(() => { const w = window as any; w.bars = 0; new MutationObserver(() => { if (location.hash.startsWith('#/listen/') && document.querySelector('.reminder.floating')) w.bars++; }).observe(document.body, { childList: true, subtree: true }); });
     await page.getByRole('button', { name: 'Make a new one now' }).click();
     const listen = page.getByRole('button', { name: 'Listen', exact: true });
     await page.waitForFunction(() => document.querySelector('.listen button:not(:disabled)'));
     await page.getByText('Hello there').waitFor();
     await shot('3-ready');
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => (window as any).bars), 0, 'no reminder of the update that is on screen');
     await listen.click();
     await page.getByRole('button', { name: 'Pause' }).waitFor();
     assert.equal(await page.locator('.listen .mouth').count(), 1, 'the mascot talks');
