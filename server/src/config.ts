@@ -49,6 +49,8 @@ export const config = {
   liveUrl: env.LIVE_BASE_URL ?? '',
   liveKey: env.LIVE_API_KEY ?? '',
   liveVoice: env.LIVE_VOICE ?? '',
+  /** The voice model that reads spoken updates. "off" leaves that to the voices of the device. */
+  readModel: env.READ_MODEL ?? '',
   /** A live conversation is paid by the minute, so it ends when nobody has said anything for this long. */
   liveIdleMs: int('LIVE_IDLE_SECONDS', 300) * 1000,
   vapidSubject: env.PUSH_CONTACT || 'mailto:admin@example.com',

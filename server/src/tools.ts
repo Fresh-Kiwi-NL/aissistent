@@ -12,6 +12,7 @@ import { all, exec, get, now, type MemoryRow } from './db.ts';
 import { keepMemory, keepTask } from './deleted.ts';
 import { publish } from './events.ts';
 import { canNotify } from './push.ts';
+import { LANGUAGES } from '../../languages/translate.mts';
 import { createGoal, readGoal, updateGoal } from './goals.ts';
 import { canMakeImages, makeImage } from './images.ts';
 import { aboutUser, ownAddresses, speakerIn, readConversation, searchConversations } from './recall.ts';
@@ -180,6 +181,7 @@ const builtIns: BuiltIn[] = [
       at: str('For a one-time task: date and time with UTC offset. Example: 2027-01-31T09:00:00+01:00'),
       for_everyone: { type: 'boolean', description: 'True when the whole home should hear it, such as "remind us". Otherwise only the one who asks does' },
       quiet: { type: 'boolean', description: 'True only when the user wants to hear nothing as long as there is no news, such as "only tell me if it rains" or keeping an eye on a price. Never for a reminder' },
+      spoken: { type: 'string', enum: Object.keys(LANGUAGES), description: 'Only when the user wants to hear the result, such as a spoken daily update or a briefing that is read to them: the language to read it in, which is the one they name or else the one they write in. They then get a notification with a button that reads it aloud. The instructions say what it is about; how it sounds is arranged. Without a time, take 7:30' },
       on_event: { type: 'boolean', description: 'True for a task that another program starts by calling a secret address, such as home automation or a mail rule. The user finds the address on the Tasks page' },
     }, ['title', 'instructions']),
     run: (a, { conversationId }) => ({
@@ -194,6 +196,7 @@ const builtIns: BuiltIn[] = [
       id: str('The task id'), title: str('New name'), instructions: str('The complete new instructions'),
       cron: str('New repeating time, written as in schedule_task'), at: str('New single moment, with UTC offset'),
       for_everyone: { type: 'boolean', description: 'As in schedule_task' }, quiet: { type: 'boolean', description: 'As in schedule_task' },
+      spoken: { type: 'string', enum: [...Object.keys(LANGUAGES), ''], description: 'As in schedule_task. Empty to stop reading it aloud' },
     }, ['id']),
     run: ({ id, for_everyone, ...changes }, { conversationId }) => { const task = changeable(findTask(id)); keepTask(task.id); return describeTask(updateTask(task.id, { ...changes, ...(for_everyone === undefined ? {} : { person: for_everyone ? '' : speakerIn(conversationId) }) }, ownAddresses(conversationId, changes.instructions ?? ''), conversationId)); },
   },

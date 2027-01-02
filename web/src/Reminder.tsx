@@ -10,13 +10,14 @@ const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 
 /** Hear it again at a later moment, or be done with it. */
-export function LaterButtons({ taskId, onDone }: { taskId: string | null; onDone: () => void }) {
+export function LaterButtons({ taskId, onDone, spoken = false }: { taskId: string | null; onDone: () => void; /** It is a spoken update, so listening comes first. */ spoken?: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const { busy, error, run } = useAction();
   const later = (at: Date) => void run(async () => { await api.post(`/tasks/${taskId}/later`, { at: at.toISOString() }); onDone(); tell(t('I will remind you again: {time}.', { time: when(at.toISOString()) })); });
   return <>
     <div className="row">
-      <button className="primary" disabled={busy} onClick={onDone}><Icon name="check" />{t('Done')}</button>
+      {spoken && taskId && <a className="button primary" href={`#/listen/${taskId}/play`}><Icon name="sound" />{t('Listen')}</a>}
+      <button className={spoken ? undefined : 'primary'} disabled={busy} onClick={onDone}><Icon name="check" />{t('Done')}</button>
       {taskId && <button aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{t('Remind me later')}</button>}
     </div>
     {choosing && <div className="row">
@@ -36,7 +37,7 @@ export function ReminderCard({ conversation: c, floating }: { conversation: Conv
     <section className={`reminder ${floating ? 'floating' : ''}`} role={floating ? 'alert' : undefined}>
       <h3><Icon name="clock" /><a href={`#/c/${c.id}`}>{c.reminder!.title}</a></h3>
       <p dir="auto">{plainText(c.reminder!.text)}</p>
-      <LaterButtons taskId={c.reminder!.taskId} onDone={() => void api.patch(`/conversations/${c.id}`, { settled: true }).catch(() => {})} />
+      <LaterButtons spoken={c.reminder!.spoken} taskId={c.reminder!.taskId} onDone={() => void api.patch(`/conversations/${c.id}`, { settled: true }).catch(() => {})} />
     </section>
   );
 }

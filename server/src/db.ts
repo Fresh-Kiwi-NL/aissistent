@@ -139,6 +139,8 @@ export type TaskRow = {
   choice: number | null;
   /** The page that it keeps up to date, as JSON. Null for an ordinary task. See dashboards.ts. */
   board: string | null;
+  /** The language in which the result is read aloud. Null for a task that is only read on the screen. See updates.ts. */
+  spoken: string | null;
 };
 export type MemoryRow = { id: number; text: string; created_at: string; /** What it said before, when the assistant corrected it by itself. */ replaced: string | null };
 export type ConnectorRow = { id: string; name: string; url: string; token: string; enabled: number; oauth: string; /** The tools it had the last time it answered. */ tools: string; /** Its tools are called "prefix__tool". No two connectors ever share one. */ prefix: string };

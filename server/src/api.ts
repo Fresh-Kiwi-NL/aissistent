@@ -30,7 +30,9 @@ import { openapi, version } from './openapi.ts';
 import { isLanguage } from '../../languages/translate.mts';
 import { appLanguage, inLanguage } from './languages.ts';
 import { loadPrices } from './prices.ts';
+import { knownReadVoice, readSettings, saveReadVoice } from './live/reader.ts';
 import { liveSettings, saveLiveVoice } from './live/settings.ts';
+import { example, publicUpdate, soundOf } from './updates.ts';
 import { finishSignIn, startSignIn } from './oauth.ts';
 import { assistantName } from './prompt.ts';
 import { defaultModel, listModels, mayUse, providers, resolveModel } from './providers/index.ts';
@@ -41,7 +43,7 @@ import { transcribe } from './speech.ts';
 import { firstTitle } from './titles.ts';
 import { deleteForGood, keepMemory, listDeleted, putBack } from './deleted.ts';
 import { Busy, canRun, hasPreview, preview } from './sandbox.ts';
-import { chooseTask, createTask, deleteTask, fire, fireHook, getTask, hasHook, listTasks, remindLater, resumeTask, taskOf, updateTask } from './tasks.ts';
+import { chooseTask, createTask, deleteTask, findTask, fire, fireHook, getTask, hasHook, listTasks, remindLater, resumeTask, taskOf, updateTask } from './tasks.ts';
 import { knowsTool, listMemories, listToolPolicies, policyFor, setPolicy } from './tools.ts';
 import type { FileRef } from './types.ts';
 import { monthlyStop, backgroundBudget, backgroundLimit, usageReport } from './usage.ts';
@@ -199,7 +201,7 @@ api.get('/settings', (c) => c.json({
   person: personOf(c.get('device')), people: people(),
   assistantName: assistantName(), ownAssistantName: kv.get('assistantName') ?? '', customInstructions: kv.get('customInstructions') ?? '', language: appLanguage() ?? '', defaultModel: defaultModel(), backupModel: kv.get('backupModel') ?? '',
   timezone: config.timezone, providers: [...providers.values()].map((p) => p.label), pushPublicKey, nativePush, backgroundLimit: backgroundLimit(), backgroundBudget: backgroundBudget(), autoMemory: learns(), version,
-  webSearch: !!config.searxngUrl, browser: !!config.browserUrl && can('browser'), speech: !!config.speechUrl && can('voice'), recorder: canListen && can('voice'), live: can('voice') ? liveSettings() : null, sandbox: canRun(), services: serviceNames(),
+  webSearch: !!config.searxngUrl, browser: !!config.browserUrl && can('browser'), speech: !!config.speechUrl && can('voice'), recorder: canListen && can('voice'), live: can('voice') ? liveSettings() : null, reading: can('voice') ? readSettings() : null, sandbox: canRun(), services: serviceNames(),
 }));
 api.patch('/settings', async (c) => {
   const input = await body(c);
@@ -212,6 +214,9 @@ api.patch('/settings', async (c) => {
   }
   if (typeof input.liveVoice === 'string') {
     try { saveLiveVoice(input.liveVoice); } catch (e) { throw bad((e as Error).message); }
+  }
+  if (typeof input.readVoice === 'string') {
+    try { saveReadVoice(input.readVoice); } catch (e) { throw bad((e as Error).message); }
   }
   if (input.backgroundLimit !== undefined) {
     if (!Number.isInteger(input.backgroundLimit) || Number(input.backgroundLimit) < 0) throw bad('"backgroundLimit" must be a whole number, or 0 for no limit.');
@@ -534,6 +539,23 @@ api.post('/tasks/:id/later', async (c) => {
   const planned = attempt(() => remindLater(row.id, text(at, 'at')));
   if (row.conversation_id) settle(row.conversation_id);
   return c.json(planned);
+});
+/** The assistant only knows the first part of an id, so a link of it has that. */
+const spoken = (c: Ctx) => { let row; try { row = findTask(param(c)); } catch { /* not there */ } if (!row?.spoken) throw missing(); return row; };
+const wav = (c: Ctx, sound: Buffer) => c.body(new Uint8Array(sound), 200, { 'content-type': 'audio/wav', 'cache-control': 'private, no-store' });
+/** What a task that is read aloud had to say the last time. */
+api.get('/tasks/:id/update', (c) => c.json(publicUpdate(spoken(c))));
+/** Waits while the sound is made. Without one, the app reads the text with the voice of the device. */
+api.get('/tasks/:id/sound', async (c) => {
+  const sound = await soundOf(spoken(c));
+  if (!sound) throw new HTTPException(404, { message: 'This update has no sound. Read the text aloud on the device.' });
+  return wav(c, sound);
+});
+api.get('/voices/:name/example', needs('voice'), async (c) => {
+  const voice = param(c, 'name'), stop = monthlyStop();
+  if (!knownReadVoice(voice)) throw missing();
+  if (stop) throw bad(stop);
+  try { return wav(c, await example(voice)); } catch (e) { throw new HTTPException(502, { message: (e as Error).message }); }
 });
 api.delete('/tasks/:id', (c) => { const { id } = task(c); attempt(() => deleteTask(id)); return c.json({ ok: true }); });
 

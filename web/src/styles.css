@@ -703,3 +703,7 @@ aside .brand a > span:not(.logo) { min-width: 0; overflow: hidden; text-overflow
 .legend { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .875rem; } .legend li { display: flex; align-items: center; gap: .4rem; } :is(.legend, .tip) i { flex: none; width: .75rem; height: .75rem; border-radius: .2rem; background: var(--series); } :is(.legend, .tip) i.line { width: .9rem; height: 3px; }
 .aloud { display: flex; align-items: center; gap: .6rem; padding: .3rem 1rem; padding-top: max(.3rem, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); background: var(--mine); } .aloud .mascot { flex: none; width: 2.2rem; } .aloud a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-weight: 550; text-decoration: none; } .aloud .plain { color: var(--ink); }
 @media (min-width: 60rem) { .page.boards { padding-inline: max(1.5rem, calc((100% - 58rem) / 2)); } .boards > .board-list, .pieces { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pieces { grid-auto-flow: dense; } .piece:has(> .figures), .piece:has(> .scroll th:nth-child(4)), .piece:only-child { grid-column: 1 / -1; } }
+
+/* A spoken update: one thing to do here. */
+button.way { text-align: start; font-weight: 400; }
+.listen { display: grid; justify-items: center; gap: .9rem; padding: 1rem 0 .5rem; text-align: center; } .listen .mascot { width: 8.5rem; } .listen .large { min-height: 3.4rem; padding-inline: 2.2rem; border-radius: 2rem; font-size: 1.1rem; } .row.center { justify-content: center; }

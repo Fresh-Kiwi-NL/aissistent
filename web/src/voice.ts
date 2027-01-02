@@ -85,15 +85,16 @@ const watchers = new Set<() => void>();
 const setVoiced = (utterance: SpeechSynthesisUtterance | null) => { voiced = utterance; watchers.forEach((f) => f()); };
 export const useSpeaking = () => useSyncExternalStore((f) => { watchers.add(f); return () => void watchers.delete(f); }, () => !!voiced);
 
-/** Reads text aloud with the voices of the device. Ends when it is finished or silenced. */
-export async function speak(markdown: string) {
+/** Reads text aloud with the voices of the device. Ends when it is finished or silenced. With a language, the chosen voice only reads when it speaks that. */
+export async function speak(markdown: string, language?: string) {
   if (!canSpeak()) return;
   speechSynthesis.cancel();
-  const voice = speechSynthesis.getVoices().find((v) => v.voiceURI === savedVoice());
+  const voices = speechSynthesis.getVoices(), speaks = (v: SpeechSynthesisVoice) => !language || v.lang.toLowerCase().split(/[-_]/)[0] === language;
+  const voice = voices.find((v) => v.voiceURI === savedVoice() && speaks(v)) ?? (language ? voices.find((v) => v.default && speaks(v)) ?? voices.find(speaks) : undefined);
   for (const part of speakable(markdown)) {
     const finished = await new Promise<boolean>((resolve) => {
       const utterance = new SpeechSynthesisUtterance(part);
-      utterance.lang = voice?.lang ?? locale();
+      utterance.lang = voice?.lang ?? language ?? locale();
       if (voice) utterance.voice = voice;
       // A device without voices never starts, and must not keep the conversation waiting.
       const noVoice = setTimeout(() => resolve(false), 4000);

@@ -97,4 +97,8 @@ export const migrations = [
   // A task that stands for a routine of the organization, and whether the user turned it on or off themselves.
   `ALTER TABLE tasks ADD COLUMN shared TEXT;
    ALTER TABLE tasks ADD COLUMN choice INTEGER;`,
+  // The language of a task whose result is heard, and the sound of the last time.
+  `ALTER TABLE tasks ADD COLUMN spoken TEXT;
+   CREATE TABLE sounds (
+     task_id TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE, message_id INTEGER NOT NULL, voice TEXT NOT NULL, body BLOB NOT NULL, created_at TEXT NOT NULL);`,
 ];
